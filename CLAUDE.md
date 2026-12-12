@@ -44,8 +44,9 @@ WoWSims Forever spell data) and the priest-only code is gone.
 
 - Rogue spell data (M2): `src/app/logs/models/rogue-spell-data.generated.ts` is generated from WoWSims Forever by
   `tools/gen-rogue-spell-data.mjs` (never edit it by hand). `spell-data.ts` (casts) and `buff-data.ts` (auras) build
-  on it and add only what the game files don't say. Unknown spells and auras are dropped from the cast analysis
-  (`LogsService.encounterEvents`), but `getFightData` keeps everything.
+  on it and add only what the game files don't say. Unknown auras are dropped from the cast analysis
+  (`LogsService.encounterEvents`); casts of unknown spells are kept as "unresolved" (`Spell.registerUnresolved`:
+  listed, not analysed or judged). `getFightData` keeps everything, including the player's interrupts.
 - Scorecard (M3): `src/app/report/scorecard/scorecard.ts` builds it from the unfiltered fight data
   (`PlayerAnalysis.scorecard`); thresholds are in `SCORECARD_RULES` and must match `docs/RULES.md`. Energy and combo
   point **levels** come from the v1 resources table (`report/tables/resources`, abilityid 103 / 104), read by

@@ -67,7 +67,17 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
       cast(5000, 11300, 'Eviscerate', 60, 35, 1),
       cast(6000, 11294, 'Sinister Strike', 60, 45),
       cast(7000, 11300, 'Eviscerate', 35, 35, 5),
+      cast(8000, 1769, 'Kick', 60, 25),
+      cast(8500, 12345, 'Mystery Potion', 60, 0),
       cast(15500, 6774, 'Slice and Dice', 90, 25, 1), // above 80 energy: no Shank
+    ],
+    damage: [
+      { type: 'damage', timestamp: 1800, sourceID: PLAYER, targetID: BOSS, targetInstance: 0, ability: ability(1, 'Melee'), amount: 0, hitType: 8 } as any,
+      { type: 'damage', timestamp: 2500, sourceID: PLAYER, targetID: BOSS, targetInstance: 0, ability: ability(1, 'Melee'), amount: 300, hitType: 1 } as any,
+    ],
+    interrupts: [
+      { type: 'interrupt', timestamp: 8010, sourceID: PLAYER, targetID: BOSS, targetInstance: 0, ability: ability(1769, 'Kick'),
+        extraAbility: ability(9, 'Totem Bolt') } as any,
     ],
     buffs: [
       buff(3005, 'applybuff', 6774, 'Slice and Dice'),
@@ -116,6 +126,23 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     const sim = at(15500).sim!;
     expect(sim.verdict).toBe(SimVerdict.MATCH);
     expect(sim.withinTolerance).toBe(true);
+  });
+
+  it('shows the low combo point finisher flag only when the sim disagrees', () => {
+    expect(at(5000).flags.map((f) => f.kind)).toContain('low-cp');
+    expect(at(7000).flags.map((f) => f.kind)).not.toContain('low-cp'); // 5 points
+  });
+
+  it('flags parried auto-attacks on the next GCD cast', () => {
+    expect(at(2000).flags.find((f) => f.kind === 'parried')?.label).toBe('Melee parried ×1');
+    expect(at(3000).flags.map((f) => f.kind)).not.toContain('parried');
+  });
+
+  it('shows Kick interrupts without judging, and lists unknown spells as unresolved', () => {
+    expect(at(8000).sim?.verdict).toBe(SimVerdict.NOT_JUDGED);
+    expect(at(8000).flags.find((f) => f.kind === 'interrupt')?.label).toBe('Interrupted Totem Bolt');
+    expect(at(8500).sim?.verdict).toBe(SimVerdict.NOT_JUDGED);
+    expect(at(8500).flags.map((f) => f.label)).toContain('Unresolved');
   });
 
   it("can't judge talent rows when the log has no talents", () => {

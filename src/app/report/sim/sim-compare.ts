@@ -44,7 +44,7 @@ export const SIM_RULES = {
   heldCooldownSec: 60,
 };
 
-/** Casts that aren't part of a damage rotation; pressing them isn't judged. */
+/** Casts that aren't part of a damage rotation; pressing them isn't judged (the owner, 2026-12-12). */
 const UTILITY = [
   SpellId.BLIND, SpellId.DISTRACT, SpellId.EVASION, SpellId.FEINT, SpellId.GOUGE, SpellId.KICK, SpellId.SAP,
   SpellId.SPRINT, SpellId.STEALTH, SpellId.REDIRECT, SpellId.KIDNEY_SHOT, SpellId.CHEAP_SHOT,
@@ -74,6 +74,9 @@ export function compareWithSim(casts: CastDetails[], data: IFightData, bossIds: 
 
 function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotation: AplEvaluator): ISimComparison {
   const data = Spell.get(cast.spellId);
+  if (data?.unresolved) {
+    return { verdict: SimVerdict.NOT_JUDGED, reason: 'Unresolved: not in the Rogue spell table, so not judged.', alsoUsed: [] };
+  }
   if (!data?.gcd) {
     return { verdict: SimVerdict.NOT_JUDGED, reason: 'Off the global cooldown: not part of the GCD comparison.', alsoUsed: [] };
   }

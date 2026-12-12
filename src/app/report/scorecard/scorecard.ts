@@ -6,6 +6,7 @@ import { AuraId } from 'src/app/logs/models/aura-id.enum';
 import { Buff } from 'src/app/logs/models/buff-data';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
+import { HitType } from 'src/app/logs/models/hit-type.enum';
 import { OnUseTrinkets } from 'src/app/logs/models/on-use-trinkets.generated';
 
 export { levelBefore };
@@ -50,6 +51,8 @@ interface IThreshold { good: number; okay: number; lowerIsBetter?: boolean }
 export const SCORECARD_RULES = {
   sliceAndDiceUptime: { good: 0.90, okay: 0.80 },
   meleeUptime: { good: 0.95, okay: 0.90 },
+  /** Parried auto-attacks (count): attacks from behind can't be parried, so any parry means standing in front */
+  parriedMelee: { good: 0, okay: 2, lowerIsBetter: true },
   /** Share of the fight spent at the energy cap */
   energyCapTime: { good: 0.02, okay: 0.05, lowerIsBetter: true },
   /** Share of builders pressed at 5 combo points */
@@ -128,6 +131,7 @@ export function buildScorecard(data: IFightData, bossIds: number[]): IScorecard 
   const items = [
     sliceAndDice(ctx),
     melee(ctx),
+    parriedMelee(ctx),
     energyAtCap(ctx),
     comboPointsWasted(ctx),
     ...dots(ctx),
@@ -225,6 +229,20 @@ function melee(ctx: IContext): IScoreItem {
     value: pct(uptime),
     detail: gaps ? `${gaps} gap${gaps > 1 ? 's' : ''} without auto-attacks, ${secs(downtime)} in total` : 'no gaps',
     grade: grade(uptime, SCORECARD_RULES.meleeUptime),
+  };
+}
+
+/** Auto-attacks parried: the Rogue was in front of the target (M5 review, the owner) */
+function parriedMelee(ctx: IContext): IScoreItem {
+  const swings = ctx.data.damage.filter((d) => d.ability.guid === SpellId.MELEE && d.sourceID === ctx.data.playerId &&
+    d.timestamp >= ctx.start && d.timestamp <= ctx.end);
+  const parried = swings.filter((d) => d.hitType === HitType.PARRY).length;
+  return {
+    key: 'parried',
+    label: 'Parried auto-attacks',
+    value: `${parried}`,
+    detail: parried ? `${parried} of ${swings.length} swings parried: standing in front of the target` : 'none: behind the target',
+    grade: grade(parried, SCORECARD_RULES.parriedMelee),
   };
 }
 

@@ -92,6 +92,20 @@ export class Spell {
     return data.rankIds[id];
   }
 
+  /**
+   * A cast of a spell the Rogue table doesn't know: listed in the cast list as "unresolved", never judged. Registered
+   * once per id, off the GCD, with no damage attached.
+   */
+  public static registerUnresolved(id: number, name: string): ISpellData {
+    if (!Spell.dataBySpellId[id]) {
+      const entry = data({ name, damageType: DamageType.NONE, gcd: false, unresolved: true });
+      entry.mainId = id;
+      Spell.data[id] = entry;
+      Spell.dataBySpellId[id] = entry;
+    }
+    return Spell.dataBySpellId[id];
+  }
+
   public static fromDamageId(id: number): ISpellData|undefined {
     if (this.dataBySpellId.hasOwnProperty(id)) {
       return this.dataBySpellId[id];
@@ -265,4 +279,6 @@ export interface ISpellData {
   /** DoT finishers whose tick count depends on combo points spent: ticks = base + perPoint x points. */
   ticksPerComboPoint?: { base: number; perPoint: number };
   maxInstancesPerDamageId?: {[id: number]: number};
+  /** Not in the Rogue table: shown in the cast list only (see Spell.registerUnresolved) */
+  unresolved?: boolean;
 }

@@ -52,13 +52,20 @@ export class LogsService {
   }
 
   /**
-   * Narrow the fight data down to what the analysis tracks: casts of spells in the Rogue spell
-   * table, and auras in the buff table (buffs on the player, debuffs the player put on enemies).
+   * Narrow the fight data down to what the analysis tracks: the player's casts, and auras in the buff table (buffs on
+   * the player, debuffs the player put on enemies). Casts of spells the Rogue table doesn't know are kept as
+   * "unresolved" (listed, never judged).
    */
   static encounterEvents(data: IFightData): IEncounterEvents {
+    const casts = data.casts.filter((e) => (e.type === 'cast' || e.type === 'begincast') && e.ability.guid > 0 &&
+      (e.sourceID === undefined || e.sourceID === data.playerId));
+    for (const e of casts) {
+      if (!Spell.dataBySpellId.hasOwnProperty(e.ability.guid)) {
+        Spell.registerUnresolved(e.ability.guid, e.ability.name);
+      }
+    }
     return {
-      casts: data.casts.filter((e) =>
-        (e.type === 'cast' || e.type === 'begincast') && Spell.dataBySpellId.hasOwnProperty(e.ability.guid)),
+      casts,
       damage: data.damage.filter((e) => e.type === 'damage'),
       buffs: data.buffs.filter((e) => Buff.isTracked(e.ability.guid) && !Buff.isDebuff(e.ability.guid)),
       debuffs: data.enemyDebuffs.filter((e) => Buff.isTracked(e.ability.guid)),
@@ -176,8 +183,10 @@ export class LogsService {
       fetch<wcl.IEnergizeData>('summary', { sourceid: id, filter: 'type = "resourcechange"' }),
       fetch<wcl.IDeathData>('deaths', { hostility: 1 }),
       this.getResourceSeries(log.id, encounter, id),
+      fetch<wcl.IInterruptData>('summary', { sourceid: id, filter: 'type = "interrupt"' })
+        .pipe(catchError(() => of({ events: [] as wcl.IInterruptData[], truncated: false }))),
     ]).pipe(
-      map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths, resourceSeries]) => {
+      map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths, resourceSeries, interrupts]) => {
         const data: IFightData = {
           logId: log.id,
           encounterId,
@@ -195,6 +204,7 @@ export class LogsService {
             return lookup;
           }, {} as IDeathLookup),
           resourceSeries,
+          interrupts: interrupts.events.filter((e) => e.type === 'interrupt' && e.sourceID === id),
           truncated: [casts, damage, buffs, enemyDebuffs, energize, deaths].some((r) => r.truncated),
         };
 

@@ -60,19 +60,24 @@ export class CastsAnalyzer {
       }
     }
 
-    this.flag();
+    // The sim comparison goes first: the low combo point finisher flag only shows when the sim disagrees.
     this.compareWithSim();
+    this.flag();
     return new Report(this.analysis, this.casts);
   }
 
   /** Cast list flags (M4) */
   private flag() {
     const playerId = this.analysis.actor?.id;
-    const swings = (this.analysis.fightData?.damage ?? [])
+    const melee = (this.analysis.fightData?.damage ?? [])
       .filter((d) => d.ability.guid === SpellId.MELEE && d.sourceID === playerId)
-      .map((d) => d.timestamp)
-      .sort((a, b) => a - b);
-    flagCasts(this.casts, { swings, end: this.analysis.encounter.end });
+      .sort((a, b) => a.timestamp - b.timestamp);
+    flagCasts(this.casts, {
+      swings: melee.map((d) => d.timestamp),
+      parries: melee.filter((d) => d.hitType === HitType.PARRY).map((d) => d.timestamp),
+      interrupts: this.analysis.fightData?.interrupts,
+      end: this.analysis.encounter.end,
+    });
   }
 
   /** Sim comparison (M5) */

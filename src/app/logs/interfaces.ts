@@ -51,7 +51,7 @@ export interface IAbilityData {
 }
 
 export interface IEventData {
-  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'energize' | 'resourcechange' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuffstack' | 'removedebuff' | 'refreshdebuff';
+  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'energize' | 'resourcechange' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuffstack' | 'removedebuff' | 'refreshdebuff' | 'interrupt';
   ability: IAbilityData;
   sourceID?: number;
   sourceInstance?: number;
@@ -87,6 +87,13 @@ export interface IDamageData extends IEventData {
 
 export interface IDeathData extends IEventData {
   type: 'death';
+}
+
+/** A successful interrupt: `ability` is the interrupting spell (Kick), `extraAbility` the spell it stopped */
+export interface IInterruptData extends IEventData {
+  type: 'interrupt';
+  sourceID: number;
+  extraAbility?: IAbilityData;
 }
 
 export interface IBuffData extends IEventData {

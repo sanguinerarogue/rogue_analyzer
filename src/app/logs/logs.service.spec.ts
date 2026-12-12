@@ -41,12 +41,16 @@ describe('LogsService', () => {
 
     // combatantinfo and energize both use the summary view; tell them apart by filter
     const summaries = http.match(byView('summary') as any);
-    expect(summaries.length).toBe(2);
+    expect(summaries.length).toBe(3);
     const combatantReq = summaries.find((r) => r.request.params.get('filter')!.includes('combatantinfo'))!;
     const energizeReq = summaries.find((r) => r.request.params.get('filter')!.includes('resourcechange'))!;
     expect(energizeReq.request.params.get('sourceid')).toBe('13');
     expect(combatantReq.request.params.get('api_key')).toBe('e4352951d03e9da9a1f6d89de81e130a');
     combatantReq.flush({ events: [{ type: 'combatantinfo', talents: [{ id: 0 }, { id: 41 }, { id: 20 }], gear: [], auras: [] }] });
+    const interruptReq = summaries.find((r) => r.request.params.get('filter')!.includes('interrupt'))!;
+    interruptReq.flush({ events: [
+      { type: 'interrupt', timestamp: 3000, sourceID: 13, ability: { guid: 1769, name: 'Kick' }, extraAbility: { guid: 9, name: 'Totem Bolt' } },
+    ] });
     energizeReq.flush({ events: [
       { type: 'resourcechange', resourceChangeType: 4, resourceChange: 1, targetID: 13, ability: { guid: 11294, name: 'Sinister Strike' } },
       { type: 'cast', targetID: 13, ability: { guid: 1, name: 'not a resource event' } },
@@ -94,6 +98,7 @@ describe('LogsService', () => {
     expect(result!.combatant?.talents?.length).toBe(3);
     expect(result!.deaths['50:0']).toBe(219000);
     expect(result!.truncated).toBe(false);
+    expect(result!.interrupts?.map((e) => e.extraAbility?.name)).toEqual(['Totem Bolt']);
     expect(result!.resourceSeries?.energy).toEqual([[2000, 100], [3000, 55]]);
     expect(result!.resourceSeries?.comboPoints).toEqual([[2000, 1]]);
   });

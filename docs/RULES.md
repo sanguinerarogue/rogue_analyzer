@@ -15,6 +15,7 @@ player did the most damage to; add phases are not split out (see `docs/SCOPE.md`
 | Check | Good | Okay | Poor | How it's measured |
 |---|---|---|---|---|
 | Slice and Dice uptime | ≥ 90% | ≥ 80% | below | Buff on the player |
+| Parried auto-attacks | 0 | ≤ 2 | more | Auto-attack swings with a parry result: standing in front of the target |
 | Melee uptime | ≥ 95% | ≥ 90% | below | Auto-attack swings (any outcome). A gap longer than 2.5× the usual spacing between swings (and at least 2 s) is downtime, less one usual spacing |
 | Energy wasted at the cap | ≤ 2% of the fight at the cap | ≤ 5% | above | Energy level from the Warcraft Logs resources table; regen assumed 10/s (20/s in Adrenaline Rush). Shown as an estimate (≈): Forever has energy gains the log doesn't record, so real waste can be higher. Capped energy gains (e.g. Thistle Tea) are added |
 | Combo points wasted | ≤ 2% of builders | ≤ 5% | above | Builders (spells that award combo points; not Shank) pressed at 5 combo points, from the combo point level in the resources table |
@@ -53,7 +54,10 @@ Thresholds live in `CAST_FLAG_RULES` (`src/app/report/analysis/cast-flags.ts`); 
 |---|---|---|
 | Builder at 5 CP | warning | A builder that awards combo points by itself (not Shank) pressed at 5 combo points. Same rule as the scorecard |
 | Clipped | warning | A DoT refreshed on the same target before its last tick (Rupture's length is 3 + combo points ticks, 2 s apart) |
-| Finisher at N CP | notice | Eviscerate, Rupture or Death Mark used below 5 combo points (Slice and Dice, Expose Armor, Kidney Shot are left out) |
+| Finisher at N CP | notice | Eviscerate, Rupture or Death Mark used below 5 combo points (Slice and Dice, Expose Armor, Kidney Shot are left out), **only when the sim comparison says differ**: some rotations use finishers below 5 points (the owner, M5 review) |
+| Melee parried ×N | warning | Auto-attacks parried since the previous GCD cast: the Rogue was in front of the target (attacks from behind can't be parried). The sim comparison assumes the Rogue stands behind (the owner, M5 review) |
+| Interrupted X / No interrupt | info | Kick: whether a Warcraft Logs interrupt event by the player follows within 0.5 s. Kick isn't judged |
+| Unresolved | info | A spell the Rogue table doesn't know (consumables, other items): listed so every cast shows, but not analysed or judged |
 | Energy capped | notice | Pressed at the energy cap (not the opener, nor within 2 s after Thistle Tea). Regen was being lost |
 | Missing ticks | notice | A DoT that dealt fewer ticks than expected, and wasn't clipped or cut short by the target dying |
 | Miss / Dodge / Parry … | notice | The cast did no damage |
@@ -73,14 +77,14 @@ the tolerance is in `SIM_RULES`.
 
 | Rule | Detail |
 |---|---|
-| What is judged | Casts on the global cooldown. Off-GCD casts (Cold Blood, Vanish, Thistle Tea, racials, explosives) and utility (Kick, Sprint, Evasion, Feint, Blind, Gouge, Sap, Distract, Kidney Shot, Cheap Shot, Stealth, Redirect) are not judged |
+| What is judged | Casts on the global cooldown. Unresolved casts (not in the Rogue table), off-GCD casts (Cold Blood, Vanish, Thistle Tea, racials, explosives) and utility (Kick, Sprint, Evasion, Feint, Blind, Gouge, Sap, Distract, Kidney Shot, Cheap Shot, Stealth, Redirect) are not judged |
 | Match | The sim presses the same ability (any rank) now, or 1 s earlier or later (energy moves 10/s, 20/s in Adrenaline Rush; timers move; combo points don't) |
 | Off-GCD spells in the rotation | Used when their row fires (Vanish makes the Rogue stealthed, Cold Blood is up, Premeditation adds 2 points, Thistle Tea adds 100 energy), then the list is read again from the top, as the sim does. They're named in the reason ("after Cold Blood") |
 | Held cooldown | When the sim's answer is a cooldown of 60 s or more (Adrenaline Rush, Blade Flurry, Vanish for Garrote, Preparation…), it is set aside and the rotation read again. If the cast then matches, it still counts as differ but is labelled "Sim: <cooldown> first" (yellow), so one held cooldown doesn't hide the rest of the rotation |
 | Can't judge | A row that comes before the answer depends on something the log can't tell (talents missing, energy missing, a timer only known as "at least N s" near the row's threshold). Never counted as a mistake |
 | Situation | Energy from the cast event (at least the pressed spell's cost: Forever's snapshot reads a little low); combo points as in the cast list; buffs, DoTs and debuffs from the log on the cast's target (or the last target hit); cooldowns from the player's own casts (Preparation resets them), ready at the pull; fight time left from the real kill time |
 | Aura time left | Exact when the log shows the aura falling off. When it was refreshed first: Slice and Dice lasts (6 + 3 × points) × (1 + 15% per Improved Slice and Dice point), Rupture (3 + points) × 2 s, Garrote 18 s; anything else is only known as a lower bound |
-| Assumptions | The Rogue stands behind the target (the sim's default). Racials and Thistle Tea count as known only if used in the fight. Energy costs are the costs seen in the fight's own casts. The rotation's toggles keep their file values (Use Backstab, Use Expose Armor and stealth openers off; Use Vanish for Damage on) |
+| Assumptions | The Rogue stands behind the target (the sim's default; parried auto-attacks are flagged instead, see the cast list flags). Racials and Thistle Tea count as known only if used in the fight. Energy costs are the costs seen in the fight's own casts. The rotation's toggles keep their file values (Use Backstab, Use Expose Armor and stealth openers off; Use Vanish for Damage on) |
 
 ## The owner's extra checks
 
