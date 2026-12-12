@@ -104,6 +104,8 @@ describe('Cast list energy, combo points and flags', () => {
       cast(6000, 11300, 'Eviscerate', [60, 35], 5),
       cast(14000, 11294, 'Sinister Strike', [110, 45]),    // after an 8s gap with melee going: info only; capped
       cast(25000, 11294, 'Sinister Strike', [110, 45]),    // after an 11s gap without melee
+      cast(26000, 9512, 'Restore Energy', [70, 0]),        // Thistle Tea
+      cast(26500, 11294, 'Sinister Strike', [110, 45]),    // full from the tea: not flagged
     ],
     damage: [
       damage(2000, 11294, 'Sinister Strike', 700),
@@ -144,6 +146,7 @@ describe('Cast list energy, combo points and flags', () => {
   it('flags energy at the cap, except on the opener', () => {
     expect(kinds(0)).toEqual([]);
     expect(kinds(2)).toEqual([FlagKind.ENERGY_CAPPED]);
+    expect(kinds(8)).toEqual([]);
   });
 
   it('flags avoided attacks', () => {

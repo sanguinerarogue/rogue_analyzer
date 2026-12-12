@@ -43,6 +43,8 @@ export const CAST_FLAG_RULES = {
   /** Spacing (ms) between swings beyond which there were no auto-attacks (mirrors the scorecard's 2 s floor) */
   meleeGapMinMs: 2000,
   meleeGapFactor: 2.5,
+  /** Energy at the cap within this long after Thistle Tea isn't flagged */
+  thistleTeaGraceMs: 2000,
 };
 
 /** Finishers that deal damage; their value grows with combo points. Slice and Dice, Expose Armor and Kidney Shot are left out. */
@@ -79,8 +81,9 @@ export function flagCasts(casts: CastDetails[], ctx: IFlagContext) {
       });
     }
 
-    // At the cap when pressed: regen was being lost. The opener is left out (everyone starts full).
-    if (i !== firstGcd && cast.energy !== undefined && cast.energyMax && (cast.energyCost ?? 0) > 0 &&
+    // At the cap when pressed: regen was being lost. Left out: the opener (everyone starts full) and the cast right
+    // after Thistle Tea, which fills energy by itself.
+    if (i !== firstGcd && !afterThistleTea(casts, i) && cast.energy !== undefined && cast.energyMax && (cast.energyCost ?? 0) > 0 &&
         cast.energy >= cast.energyMax) {
       flags.push({
         kind: FlagKind.ENERGY_CAPPED, severity: FlagSeverity.NOTICE, label: 'Energy capped',
@@ -117,6 +120,12 @@ export function flagCasts(casts: CastDetails[], ctx: IFlagContext) {
 
     cast.flags = flags.sort((a, b) => b.severity - a.severity);
   });
+}
+
+function afterThistleTea(casts: CastDetails[], index: number) {
+  const cast = casts[index];
+  return casts.slice(0, index).some((c) =>
+    c.spellId === SpellId.THISTLE_TEA && cast.castStart - c.castEnd <= CAST_FLAG_RULES.thistleTeaGraceMs);
 }
 
 /** The ticks a DoT lost to the next cast clipping it are reported on that cast, not here. */

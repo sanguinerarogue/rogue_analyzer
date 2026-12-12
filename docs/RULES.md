@@ -53,7 +53,7 @@ Thresholds live in `CAST_FLAG_RULES` (`src/app/report/analysis/cast-flags.ts`); 
 | Builder at 5 CP | warning | A builder that awards combo points by itself (not Shank) pressed at 5 combo points. Same rule as the scorecard |
 | Clipped | warning | A DoT refreshed on the same target before its last tick (Rupture's length is 3 + combo points ticks, 2 s apart) |
 | Finisher at N CP | notice | Eviscerate, Rupture or Death Mark used below 5 combo points (Slice and Dice, Expose Armor, Kidney Shot are left out) |
-| Energy capped | notice | Pressed at the energy cap (not the opener). Regen was being lost |
+| Energy capped | notice | Pressed at the energy cap (not the opener, nor within 2 s after Thistle Tea). Regen was being lost |
 | Missing ticks | notice | A DoT that dealt fewer ticks than expected, and wasn't clipped or cut short by the target dying |
 | Miss / Dodge / Parry … | notice | The cast did no damage |
 | N s gap, no melee | notice | 5 s or more to the next GCD cast, and no auto-attacks for at least half of it (out of range or moving) |
