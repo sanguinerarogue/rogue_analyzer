@@ -1,0 +1,71 @@
+<section class="losses">
+  <h4>Biggest losses</h4>
+  <p class="text-subdued scope">
+    Casts that differ from the sim, ranked by estimated damage lost: the average damage per cast, in this fight, of
+    what the sim wanted minus what was pressed. An estimate, not a sim rerun.
+  </p>
+
+  @if (losses.differCount === 0) {
+    <p>No casts differ from the sim.</p>
+  } @else {
+    <p class="headline">
+      ≈ <strong>{{ amount(losses.totalLost) }}</strong> damage lost
+      @if (share(losses.totalLost); as pct) { ({{ pct }} of your damage) }
+      over {{ losses.differCount - uncostedCount }} costed casts.
+    </p>
+
+    @if (top.length) {
+      <ol class="groups">
+        @for (g of top; track g.key; let i = $index) {
+          <li class="group top">
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: g, rank: i + 1 }"></ng-container>
+          </li>
+        }
+        @if (showAll) {
+          @for (g of rest; track g.key; let i = $index) {
+            <li class="group">
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: g, rank: i + top.length + 1 }"></ng-container>
+            </li>
+          }
+        }
+      </ol>
+      @if (rest.length) {
+        <button type="button" class="link" (click)="showAll = !showAll">
+          {{ showAll ? 'Show top ' + top.length + ' only' : 'Show ' + rest.length + ' more' }}
+        </button>
+      }
+    }
+
+    @if (losses.uncosted.length) {
+      <button type="button" class="link" (click)="showUncosted = !showUncosted">
+        {{ showUncosted ? 'Hide' : 'Show' }} {{ uncostedCount }} differing casts the formula can't cost
+      </button>
+      @if (showUncosted) {
+        <ul class="uncosted">
+          @for (u of losses.uncosted; track u.reason) {
+            <li>
+              <strong>{{ u.count }}</strong>: {{ u.reason }}.
+              <div class="text-subdued">{{ u.examples.join(', ') }}</div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>
+
+<ng-template #row let-g let-rank="rank">
+  <div class="title">
+    <span class="rank">{{ rank }}</span>
+    Pressed <strong>{{ g.pressedName }}</strong> when the sim wanted
+    <strong>{{ g.wantedName }}</strong>@if (g.alsoUsed.length) { (after {{ g.alsoUsed.join(', ') }})}
+    <span class="count">×{{ g.count }}</span>
+  </div>
+  <div class="numbers">
+    ≈ {{ amount(g.total) }} lost
+    @if (share(g.total); as pct) { ({{ pct }}) }
+    · {{ amount(g.perCast) }} per cast ({{ g.wantedName }} averages {{ amount(g.wantedAverage) }},
+    {{ g.pressedName }} {{ amount(g.pressedAverage) }})
+  </div>
+  <div class="times text-subdued">At {{ times(g) }}</div>
+</ng-template>

@@ -24,6 +24,7 @@ import { CastsComponent } from 'src/app/report/components/casts.component';
 import { SummaryComponent } from 'src/app/report/components/summary.component';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { ScorecardComponent } from 'src/app/report/scorecard/scorecard.component';
+import { BiggestLossesComponent } from 'src/app/report/losses/biggest-losses.component';
 
 @Component({
   selector: 'report-details',
@@ -39,6 +40,7 @@ import { ScorecardComponent } from 'src/app/report/scorecard/scorecard.component
     CastsComponent,
     SummaryComponent,
     ScorecardComponent,
+    BiggestLossesComponent,
   ],
   templateUrl: './report-details.component.html',
   styleUrls: ['./report-details.component.scss'],

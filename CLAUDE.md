@@ -62,6 +62,9 @@ WoWSims Forever spell data) and the priest-only code is gone.
   value type in a WoWSims update shows up as "can't judge", so add it to `apl-evaluator.ts`. Talent ids in Forever logs
   are Warcraft Logs talent entries, mapped to talent spell ids in `src/app/logs/models/talent-ids.ts`. Rules in
   `docs/RULES.md` ("Sim comparison").
+- Biggest losses (M6): `src/app/report/losses/` groups the sim's differ casts by pressed/wanted ability and costs
+  them as average damage per cast in this fight (wanted minus pressed), from all casts (`PlayerAnalysis.losses`).
+  Casts the formula can't cost are listed with the reason. Rules in `docs/RULES.md` ("Biggest losses").
 - `LogsService.getFightData` (M1) reads everything for one Rogue in one fight, by player id and
   unfiltered by spell tables (`src/app/logs/models/fight-data.ts` has the helpers). The data check
   page at `#/check/<report>/<player>/<fight>` shows what was read; use it to verify fetch changes.

@@ -12,6 +12,7 @@ import { CombatantInfo } from 'src/app/logs/models/combatant-info';
 import { EventPreprocessor } from 'src/app/report/analysis/event-preprocessor';
 import { IFightData } from 'src/app/logs/models/fight-data';
 import { buildScorecard, IScorecard } from 'src/app/report/scorecard/scorecard';
+import { buildBiggestLosses, IBiggestLosses } from 'src/app/report/losses/biggest-losses';
 
 export class PlayerAnalysis {
   public log: LogSummary;
@@ -26,6 +27,7 @@ export class PlayerAnalysis {
   public fightData?: IFightData;
 
   private _scorecard?: IScorecard;
+  private _losses?: IBiggestLosses;
 
   private _rawEvents: IEncounterEvents;
 
@@ -61,6 +63,18 @@ export class PlayerAnalysis {
       this._scorecard = buildScorecard(this.fightData, this.bossIds);
     }
     return this._scorecard;
+  }
+
+  /** M6 biggest losses, from every cast in the fight (not the target filter) */
+  get losses(): IBiggestLosses {
+    if (!this._losses) {
+      const player = this.actor?.id;
+      const damage = this.fightData?.damage
+        .filter((d) => d.sourceID === player)
+        .reduce((sum, d) => sum + (d.amount ?? 0), 0);
+      this._losses = buildBiggestLosses(this.report.casts, damage || undefined);
+    }
+    return this._losses;
   }
 
   /** Boss actors in this fight */

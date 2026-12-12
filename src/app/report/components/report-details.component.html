@@ -10,6 +10,8 @@
       <scorecard [scorecard]="analysis.scorecard" [targetName]="scorecardTarget"></scorecard>
     }
 
+    <biggest-losses [losses]="analysis.losses" [encounterStart]="analysis.encounter.start"></biggest-losses>
+
     <form class="target-form" [formGroup]="form">
       <mat-form-field class="fill" appearance="outline">
         <mat-label>Filter by Target</mat-label>

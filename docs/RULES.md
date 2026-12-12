@@ -86,6 +86,19 @@ the tolerance is in `SIM_RULES`.
 | Aura time left | Exact when the log shows the aura falling off. When it was refreshed first: Slice and Dice lasts (6 + 3 × points) × (1 + 15% per Improved Slice and Dice point), Rupture (3 + points) × 2 s, Garrote 18 s; anything else is only known as a lower bound |
 | Assumptions | The Rogue stands behind the target (the sim's default; parried auto-attacks are flagged instead, see the cast list flags). Racials and Thistle Tea count as known only if used in the fight. Energy costs are the costs seen in the fight's own casts. The rotation's toggles keep their file values (Use Backstab, Use Expose Armor and stealth openers off; Use Vanish for Damage on) |
 
+## Biggest losses (M6)
+
+Above the cast list, the casts that **differ** from the sim are grouped by "pressed X when the sim wanted Y" and
+ranked by estimated damage lost; the top 3 are the fixes to make first. Code: `src/app/report/losses/`
+(`LOSS_RULES`). Every cast in the fight counts, whatever the target filter says.
+
+| Rule | Detail |
+|---|---|
+| Damage lost per cast | Average damage per cast, in this fight, of the ability the sim wanted minus that of the ability pressed (all ranks together; misses count as 0; DoT ticks count towards their cast). No sim reruns (docs/SCOPE.md decision 3) |
+| Ranking | Groups by total damage lost (per cast × casts). Shown with the share of the player's damage in the fight |
+| Not costed | Listed under the ranking with the reason, never dropped: the cast differs only because a long cooldown was held (cooldown use is on the scorecard); the sim would wait; the wanted ability does no damage itself (Slice and Dice, cooldowns); it was never pressed in the fight; or the pressed ability averages as much damage as the wanted one (for example a low-point Eviscerate when the sim wants Sinister Strike) |
+| Can't judge | Casts the sim comparison can't judge are not differ, so they never appear here |
+
 ## The owner's extra checks
 
 None yet. Add them here as they come up, with the rule, where it comes from, and the milestone that implements it.
