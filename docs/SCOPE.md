@@ -49,18 +49,19 @@ The build is read from the talents in the log. There is no manual override.
    Show match / differ, with the reason.
    - Only the rotation conditions the Rogue file actually uses are supported. A cast that can't be
      evaluated is shown as "can't judge", never as a mistake.
-3. **Biggest losses**: the deviations ranked by estimated damage lost, so the top 3 fixes come
-   first. Damage lost = the average damage per cast, in this fight, of the ability the sim wanted
-   minus that of the ability pressed. No sim reruns.
-4. **Cast list**: every cast in order with energy, combo points and flags (carried over from the
+3. **Cast list**: every cast in order with energy, combo points and flags (carried over from the
    Shadow Priest analyzer).
-5. **Works well on a phone.**
+4. **Works well on a phone.**
 
-**Version 1 is done when** all five items work on the Elder Tangleclaw test log and on one log
+**Version 1 is done when** all four items work on the Elder Tangleclaw test log and on one log
 from a second build.
 
 ## Later (not version 1)
 
+- **Biggest losses** (tabled by the owner, 2026-12-12): rank the deviations by estimated damage lost so the top 3
+  fixes come first. A first version costed each deviation as the average damage per cast of the wanted ability minus
+  the pressed one, but that doesn't hold: a wrong press delays the skipped ability's damage rather than swapping it
+  1:1. The work is kept on the `m6-biggest-losses` branch (closed PR #9) for when a better method is found.
 - Energy and combo point timeline graph with casts and sim markers
 - Cast counts vs. a real sim run for the player's gear, talents and fight length
 - Whole-raid view: the scorecard across every boss in a report
@@ -105,9 +106,9 @@ test log of its own):
 | M1 | Read Forever logs | The app loads a Forever report, lists its Rogues and fights, and fetches casts, buffs, enemy debuffs, resources, talents and gear |
 | M2 | Rogue spell tables | Rogue spells and buffs (all ranks, from the sim's spell data) replace the Shadow Priest tables; Priest-only code removed; WoWSims Forever's default Rogue rotation exported to `notes/wowsims/rogue-default.apl.json` |
 | M3 | Scorecard | Version 1 item 1, checked against the test log; `docs/RULES.md` started for the extra checks |
-| M4 | Cast list | Version 1 item 4 with energy and combo points |
+| M4 | Cast list | Version 1 item 3 with energy and combo points |
 | M5 | Sim comparison | Version 1 item 2: the rotation file is evaluated at every cast |
-| M6 | Biggest losses | Version 1 item 3 |
+| M6 | Biggest losses | Tabled: moved to Later (2026-12-12) |
 | M7 | Phone polish | Layout checked on a phone-sized screen |
 
 ## Decisions
@@ -116,7 +117,7 @@ test log of its own):
    A v1 key is always visible in the site's code; that's expected. The rule is to use the owner's
    own key, never the original author's.
 2. **Build detection**: from the talents in the log only.
-3. **Damage lost**: average damage per cast from the same fight (see Version 1 item 3).
+3. **Damage lost**: average damage per cast from the same fight; tabled with Biggest losses (see Later).
 4. **Add phases**: judged like the rest of the fight.
 
 ## Test logs
