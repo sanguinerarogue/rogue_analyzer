@@ -5,6 +5,7 @@ import { HitType, isFailedHit } from 'src/app/logs/models/hit-type.enum';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import { flagCasts } from 'src/app/report/analysis/cast-flags';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
+import { compareWithSim } from 'src/app/report/sim/sim-compare';
 
 export class CastsAnalyzer {
   private static MAX_LATENCY = 1000; // ignore latency for gaps large enough to represent intentional movement
@@ -60,6 +61,7 @@ export class CastsAnalyzer {
     }
 
     this.flag();
+    this.compareWithSim();
     return new Report(this.analysis, this.casts);
   }
 
@@ -71,6 +73,15 @@ export class CastsAnalyzer {
       .map((d) => d.timestamp)
       .sort((a, b) => a - b);
     flagCasts(this.casts, { swings, end: this.analysis.encounter.end });
+  }
+
+  /** Sim comparison (M5) */
+  private compareWithSim() {
+    const data = this.analysis.fightData;
+    if (!data) {
+      return;
+    }
+    compareWithSim(this.casts, data, this.analysis.bossIds);
   }
 
   private setCastLatency(current: CastDetails, spellData: ISpellData, index: number) {

@@ -22,8 +22,21 @@
         </mat-form-field>
       }
       <mat-checkbox [formControl]="flaggedOnly">Only flagged casts ({{ flaggedCount }})</mat-checkbox>
+      @if (hasSim) {
+        <mat-checkbox [formControl]="differOnly">Only casts that differ from the sim ({{ simCounts.differ }})</mat-checkbox>
+      }
     </div>
   </section>
+  @if (hasSim) {
+    <div class="sim-summary" matTooltip="Each GCD cast compared with what the WoWSims Forever rotation would press in the same situation (1 s tolerance). Off-GCD and utility casts aren't judged." matTooltipClass="tooltip">
+      Sim comparison: <span class="sim-match">{{ simCounts.match }} match</span>,
+      <span class="sim-differ">{{ simCounts.differ }} differ</span>,
+      <span class="sim-cant-judge">{{ simCounts.cantJudge }} can't judge</span>
+      @if (simCounts.judged > 0) {
+        ({{ (100 * simCounts.match / simCounts.judged).toFixed(0) }}% of judged casts match)
+      }
+    </div>
+  }
 
   <mat-accordion multi>
     @for (cast of visibleCasts; track cast.castEnd) {
@@ -43,6 +56,9 @@
               <span class="combo" [matTooltip]="comboTooltip(cast)" matTooltipClass="tooltip">CP <span class="table-accent">{{ cast.comboPoints ?? '?' }}</span></span>
             </span>
             <span class="flags">
+              @if (cast.sim && cast.sim.verdict !== 'not-judged') {
+                <span class="flag sim" [ngClass]="simClass(cast.sim)" [matTooltip]="cast.sim.reason" matTooltipClass="tooltip">{{ simLabel(cast.sim) }}</span>
+              }
               @for (flag of cast.flags; track flag.kind) {
                 <span class="flag" [ngClass]="flagClass(flag)" [matTooltip]="flag.detail" matTooltipClass="tooltip">{{ flag.label }}</span>
               }
@@ -123,6 +139,15 @@
               <div>Rank: <span class="text-warning">{{cast.rank}} (max: {{maxRank(cast)}})</span></div>
             }
           </div>
+
+          @if (cast.sim) {
+            <div class="sim-details">
+              @if (cast.sim.verdict !== 'not-judged') {
+                <span class="flag sim" [ngClass]="simClass(cast.sim)">{{ simLabel(cast.sim) }}</span>
+              }
+              {{ cast.sim.reason }}
+            </div>
+          }
 
           @if (cast.flags.length > 0) {
             <ul class="flag-details">

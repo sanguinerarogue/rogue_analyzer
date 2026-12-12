@@ -22,6 +22,7 @@ import * as StatUtils from 'src/app/report/models/stat-utils';
 import { IBuffDetails } from 'src/app/logs/models/buff-data';
 import { abilityIconUrl } from 'src/app/logs/models/icons';
 import { FlagSeverity, ICastFlag } from 'src/app/report/analysis/cast-flags';
+import { ISimComparison, SimVerdict } from 'src/app/report/sim/sim-compare';
 
 @Component({
   selector: 'casts',
@@ -50,6 +51,9 @@ export class CastsComponent implements OnInit, OnChanges {
   spellFilter = new UntypedFormControl();
   flaggedOnly = new UntypedFormControl(false);
   flaggedCount = 0;
+  differOnly = new UntypedFormControl(false);
+  /** Sim comparison totals for the casts in view (M5) */
+  simCounts = { match: 0, differ: 0, cantJudge: 0, judged: 0 };
   spells: { id: string; name: string }[] = [];
   spellNames!: { [id: string]: string };
 
@@ -171,6 +175,24 @@ export class CastsComponent implements OnInit, OnChanges {
     }
   }
 
+  /** Short label for the sim chip */
+  simLabel(sim: ISimComparison) {
+    switch (sim.verdict) {
+      case SimVerdict.MATCH: return 'Sim ✓';
+      case SimVerdict.DIFFER: return `Sim: ${sim.wantedName}`;
+      case SimVerdict.CANT_JUDGE: return 'Sim ?';
+      default: return '';
+    }
+  }
+
+  simClass(sim: ISimComparison) {
+    return `sim-${sim.verdict}`;
+  }
+
+  get hasSim() {
+    return this.casts?.some((c) => c.sim);
+  }
+
   buffIcon(buff: IBuffDetails) {
     return abilityIconUrl(buff.icon);
   }
@@ -191,6 +213,10 @@ export class CastsComponent implements OnInit, OnChanges {
     this.flaggedOnly.valueChanges.subscribe(() => {
       this.filterCasts();
     });
+
+    this.differOnly.valueChanges.subscribe(() => {
+      this.filterCasts();
+    });
   }
 
   private filterCasts() {
@@ -206,6 +232,13 @@ export class CastsComponent implements OnInit, OnChanges {
     this.flaggedCount = casts.filter(flagged).length;
     if (this.flaggedOnly.value) {
       casts = casts.filter(flagged);
+    }
+
+    const verdict = (v: SimVerdict) => casts.filter((c) => c.sim?.verdict === v).length;
+    this.simCounts = { match: verdict(SimVerdict.MATCH), differ: verdict(SimVerdict.DIFFER), cantJudge: verdict(SimVerdict.CANT_JUDGE), judged: 0 };
+    this.simCounts.judged = this.simCounts.match + this.simCounts.differ;
+    if (this.differOnly.value) {
+      casts = casts.filter((c) => c.sim?.verdict === SimVerdict.DIFFER);
     }
     this.visibleCasts = casts;
 

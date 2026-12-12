@@ -132,6 +132,24 @@
     &.flag-warning { border-color: #e06c4c; color: #e06c4c; }
     &.flag-notice { border-color: #d9b44a; color: #d9b44a; }
     &.flag-info { border-color: #888; color: #aaa; }
+
+    // M5 sim comparison
+    &.sim-match { border-color: #5aa564; color: #5aa564; }
+    &.sim-differ { border-color: #e06c4c; color: #e06c4c; }
+    &.sim-cant-judge { border-color: #888; color: #aaa; }
+  }
+
+  .sim-summary {
+    margin: 0 0 0.5em;
+    font-size: 13px;
+
+    .sim-match { color: #5aa564; }
+    .sim-differ { color: #e06c4c; }
+    .sim-cant-judge { color: #aaa; }
+  }
+
+  .sim-details {
+    margin: 0.5em 0 0;
   }
 
   .flag-details {

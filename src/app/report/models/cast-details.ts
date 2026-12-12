@@ -6,6 +6,7 @@ import { IBuffDetails } from 'src/app/logs/models/buff-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
 import { ComboPointRole, DamageType, Spell } from 'src/app/logs/models/spell-data';
 import type { ICastFlag } from 'src/app/report/analysis/cast-flags';
+import type { ISimComparison } from 'src/app/report/sim/sim-compare';
 
 const FAILED_LABELS: {[hitType: number]: string} = {
   [HitType.MISS]: 'Miss',
@@ -76,6 +77,9 @@ export class CastDetails {
 
   /** Things worth a look in the cast list (M4), most severe first. */
   flags: ICastFlag[] = [];
+
+  /** What the WoWSims Forever rotation would have pressed here (M5). Unset when the fight data is missing. */
+  sim?: ISimComparison;
 
   private _summaryBuffs!: IBuffDetails[];
   private _detailBuffs!: IBuffDetails[];

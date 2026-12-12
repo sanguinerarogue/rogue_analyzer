@@ -1,4 +1,5 @@
 import * as wcl from 'src/app/logs/interfaces';
+import { talentRanks } from 'src/app/logs/models/talent-ids';
 import { ResourceType } from 'src/app/logs/interfaces';
 import { auraUptimes, IFightData, levelBefore } from 'src/app/logs/models/fight-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
@@ -423,18 +424,20 @@ function poisons(ctx: IContext): IScoreItem[] {
 
 interface ICooldownDef {
   id: SpellId;
-  /** Shown even when never pressed. Talent and racial cooldowns only show once pressed (see RULES.md). */
+  /** Shown even when never pressed (baseline Rogue abilities). */
   always?: boolean;
+  /** Talent spell id: shown when the log's talents have it (M5), else only once pressed. Racials only show once pressed. */
+  talent?: number;
 }
 
 export const SCORECARD_COOLDOWNS: ICooldownDef[] = [
   { id: SpellId.SHANK, always: true },
-  { id: SpellId.COLD_BLOOD },
-  { id: SpellId.ADRENALINE_RUSH },
-  { id: SpellId.BLADE_FLURRY },
-  { id: SpellId.VANISH },
-  { id: SpellId.PREPARATION },
-  { id: SpellId.PREMEDITATION },
+  { id: SpellId.COLD_BLOOD, talent: 14177 },
+  { id: SpellId.ADRENALINE_RUSH, talent: 13750 },
+  { id: SpellId.BLADE_FLURRY, talent: 13877 },
+  { id: SpellId.VANISH, always: true },
+  { id: SpellId.PREPARATION, talent: 14185 },
+  { id: SpellId.PREMEDITATION, talent: 14183 },
   { id: SpellId.BLOOD_FURY },
   { id: SpellId.BERSERKING },
 ];
@@ -466,11 +469,13 @@ function distinctUses(times: number[], gapMs = 1000) {
 
 function cooldowns(ctx: IContext): IScoreItem[] {
   const rows: IScoreItem[] = [];
+  const talents = talentRanks(ctx.data.combatant)?.ranks;
 
   for (const def of SCORECARD_COOLDOWNS) {
     const spell = Spell.get(def.id);
     const used = ctx.casts.filter((c) => spellIds(def.id).includes(c.ability.guid)).length;
-    if (!spell || (used === 0 && !def.always)) continue;
+    const hasTalent = def.talent !== undefined && (talents?.get(def.talent) ?? 0) > 0;
+    if (!spell || (used === 0 && !def.always && !hasTalent)) continue;
     rows.push(cooldownItem(`cd-${def.id}`, spell.name, used, Math.max(used, possibleUses(ctx.duration, spell.cooldown * 1000))));
   }
 

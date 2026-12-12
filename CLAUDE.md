@@ -55,6 +55,12 @@ WoWSims Forever spell data) and the priest-only code is gone.
   else the resources table) on each `CastDetails`; `CastDetails.setComboPoints` sets Rupture's ticks and length from
   the points spent (`Spell.dotTicks`), so use `cast.maxInstances` / `cast.maxDuration`, not the spell's max, for DoTs.
   Flags come from `src/app/report/analysis/cast-flags.ts` and must match `docs/RULES.md`.
+- Sim comparison (M5): `src/app/report/sim/` evaluates the rotation file at every GCD cast (`compareWithSim`, run from
+  `CastsAnalyzer`, result on `CastDetails.sim`). Three-valued logic: anything the log can't tell is unknown, and an
+  unknown row ahead of the answer gives "can't judge". Only the rotation values the Rogue file uses are supported; a new
+  value type in a WoWSims update shows up as "can't judge", so add it to `apl-evaluator.ts`. Talent ids in Forever logs
+  are Warcraft Logs talent entries, mapped to talent spell ids in `src/app/logs/models/talent-ids.ts`. Rules in
+  `docs/RULES.md` ("Sim comparison").
 - `LogsService.getFightData` (M1) reads everything for one Rogue in one fight, by player id and
   unfiltered by spell tables (`src/app/logs/models/fight-data.ts` has the helpers). The data check
   page at `#/check/<report>/<player>/<fight>` shows what was read; use it to verify fetch changes.
