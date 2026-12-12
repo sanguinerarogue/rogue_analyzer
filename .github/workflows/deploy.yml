@@ -1,0 +1,41 @@
+name: Deploy site
+
+# Builds main and publishes it to the gh-pages branch, which GitHub Pages serves at
+# https://sanguinerarogue.github.io/rogue_analyzer/
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+
+      - run: yarn install --frozen-lockfile
+
+      - run: yarn test --watch=false
+
+      - run: yarn build --base-href /rogue_analyzer/
+
+      - name: Publish to gh-pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: dist/shadow/browser
+          # Keep the PR previews that live in the same branch.
+          clean-exclude: pr-preview/
+          force: false
