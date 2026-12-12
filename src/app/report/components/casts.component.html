@@ -21,7 +21,7 @@
           </mat-select>
         </mat-form-field>
       }
-
+      <mat-checkbox [formControl]="flaggedOnly">Only flagged casts ({{ flaggedCount }})</mat-checkbox>
     </div>
   </section>
 
@@ -37,8 +37,17 @@
             <span class="target"> {{ targetName(cast.targetId, cast.targetInstance) }}</span>
           </mat-panel-title>
 
-          @if (isDamage(cast)) {
-            <mat-panel-description>
+          <mat-panel-description>
+            <span class="resources">
+              <span class="energy" [matTooltip]="energyTooltip(cast)" matTooltipClass="tooltip">E <span class="table-accent">{{ cast.energy ?? '?' }}</span></span>
+              <span class="combo" [matTooltip]="comboTooltip(cast)" matTooltipClass="tooltip">CP <span class="table-accent">{{ cast.comboPoints ?? '?' }}</span></span>
+            </span>
+            <span class="flags">
+              @for (flag of cast.flags; track flag.kind) {
+                <span class="flag" [ngClass]="flagClass(flag)" [matTooltip]="flag.detail" matTooltipClass="tooltip">{{ flag.label }}</span>
+              }
+            </span>
+            @if (isDamage(cast)) {
               <span class="buffs">
                 @for (buff of cast.summaryBuffs; track buff.id) {
                   <span class="buff">
@@ -77,13 +86,15 @@
               @if (cast.failed) {
                 <span class="damage"><span class="text-warning">{{ cast.failedLabel }}</span></span>
               }
-            </mat-panel-description>
-          }
+            }
+          </mat-panel-description>
         </mat-expansion-panel-header>
 
         <ng-template matExpansionPanelContent>
           <span class="cast-status" [ngClass]="highlight.overall(cast)"></span>
           <div class="cast-details">
+            <div>Energy: <span class="table-accent">{{ energyTooltip(cast) }}</span></div>
+            <div>Combo points: <span class="table-accent">{{ comboTooltip(cast) }}</span></div>
             <div class="attackpower">Attack power: <span class="table-accent">{{ cast.attackPower }}</span></div>
             <div>
               Delay:
@@ -112,6 +123,14 @@
               <div>Rank: <span class="text-warning">{{cast.rank}} (max: {{maxRank(cast)}})</span></div>
             }
           </div>
+
+          @if (cast.flags.length > 0) {
+            <ul class="flag-details">
+              @for (flag of cast.flags; track flag.kind) {
+                <li><span class="flag" [ngClass]="flagClass(flag)">{{ flag.label }}</span> {{ flag.detail }}</li>
+              }
+            </ul>
+          }
 
           @if (cast.detailBuffs.length > 0) {
             <div class="buff-details">

@@ -73,6 +73,17 @@ export class Spell {
     return Spell.dataBySpellId[id];
   }
 
+  /**
+   * Ticks a DoT cast should deal: from the combo points spent for finishers whose length scales with them
+   * (Rupture), else the spell's max. Unknown combo points fall back to the max.
+   */
+  public static dotTicks(data: ISpellData, comboPoints?: number): number {
+    if (data.ticksPerComboPoint && comboPoints !== undefined && comboPoints > 0) {
+      return Math.min(data.maxTicks, data.ticksPerComboPoint.base + data.ticksPerComboPoint.perPoint * comboPoints);
+    }
+    return data.maxTicks;
+  }
+
   public static rank(id: number, data: ISpellData) {
     if (id === data.mainId) {
       return data.maxRank;
@@ -139,13 +150,15 @@ export class Spell {
     [SpellId.EXPOSE_ARMOR]: fromSim('ExposeArmor', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
     [SpellId.KIDNEY_SHOT]: fromSim('KidneyShot', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
     [SpellId.RUPTURE]: fromSim('Rupture', {
-      // 8s at 1 combo point, +2s per point; ticks every 2s. Max (5 points) used until combo points are tracked.
+      // 3 base ticks + 1 per combo point, every 2s (sim: BaseTickCount = baseTicks + points): 8s at 1 point,
+      // 16s at 5. The max values below are for 5 points; Spell.dotTicks gives a cast's own count (M4).
       damageType: DamageType.DOT,
       role: ComboPointRole.FINISHER,
       maxDuration: 16,
       maxDamageInstances: 8,
       maxTicks: 8,
-      baseTickTime: 2
+      baseTickTime: 2,
+      ticksPerComboPoint: { base: 3, perPoint: 1 }
     }),
     [SpellId.SLICE_AND_DICE]: fromSim('SliceAndDice', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
 
@@ -249,5 +262,7 @@ export interface ISpellData {
   comboPoints: number;
   role: ComboPointRole;
   multiTarget: boolean;
+  /** DoT finishers whose tick count depends on combo points spent: ticks = base + perPoint x points. */
+  ticksPerComboPoint?: { base: number; perPoint: number };
   maxInstancesPerDamageId?: {[id: number]: number};
 }

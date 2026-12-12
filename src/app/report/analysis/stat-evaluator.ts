@@ -2,6 +2,7 @@ import { CastDetails } from 'src/app/report/models/cast-details';
 import { DamageType, ISpellData, Spell } from 'src/app/logs/models/spell-data';
 import { CastStats } from 'src/app/report/models/cast-stats';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
+import { FlagSeverity } from 'src/app/report/analysis/cast-flags';
 
 export enum Status {
   NORMAL,
@@ -56,30 +57,14 @@ export class StatEvaluator {
    * @return {string} CSS style
    */
   overall(cast: CastDetails): Status {
-    // note: conditions are in order of priority for determining severity
-    const spellData = Spell.get(cast.spellId);
-
-    if (cast.failed) {
-      return cast.immune ? Status.NOTICE : Status.NORMAL;
+    // M4: the cast list flags decide the colour (see cast-flags.ts). The priest analyzer's latency thresholds no
+    // longer colour casts: a Rogue waits on energy between GCDs, so a delay alone isn't a mistake.
+    const worst = cast.flags.reduce((max, f) => Math.max(max, f.severity), FlagSeverity.INFO);
+    switch (worst) {
+      case FlagSeverity.WARNING: return Status.WARNING;
+      case FlagSeverity.NOTICE: return Status.NOTICE;
+      default: return Status.NORMAL;
     }
-
-    if (cast.clippedPreviousCast) {
-      return Status.WARNING;
-    }
-
-    if (this.checkThresholds(cast, Status.WARNING)) {
-      return Status.WARNING;
-    }
-
-    if (this.missingTicks(cast, spellData)) {
-      return Status.NOTICE;
-    }
-
-    if (this.checkThresholds(cast, Status.NOTICE)) {
-      return Status.NOTICE;
-    }
-
-    return Status.NORMAL;
   }
 
   hits(cast: CastDetails): Status {
@@ -105,14 +90,14 @@ export class StatEvaluator {
   }
 
   missingTicks(cast: CastDetails, spellData: ISpellData) {
-    if (spellData.maxDamageInstances === 0) {
+    if (cast.maxInstances === 0) {
       return false;
     }
 
-    const hitPercent = cast.hits / spellData.maxDamageInstances;
+    const hitPercent = cast.hits / cast.maxInstances;
     return spellData.damageType === DamageType.DOT &&
       !cast.failed &&
-      cast.hits < spellData.maxDamageInstances &&
+      cast.hits < cast.maxInstances &&
       (!cast.truncated || hitPercent < 0.5);
   }
 
@@ -128,29 +113,6 @@ export class StatEvaluator {
     }
 
     return Status.NORMAL;
-  }
-
-  private checkThresholds(cast: CastDetails, level: Status): boolean {
-    for (const statName of Object.keys(StatEvaluator.thresholds)) {
-      const stat = this.castValue(cast, statName);
-      if (this.aboveThreshold(statName, stat, level)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-
-  private castValue(cast: CastDetails, statName: string): number|undefined {
-    const threshold = StatEvaluator.thresholds[statName];
-    const propName = threshold.castProperty || statName;
-
-    if (threshold.damageTypes && !threshold.damageTypes.includes(Spell.baseData(cast.spellId).damageType)) {
-      return undefined;
-    }
-
-    return (cast as any)[propName] as number;
   }
 
   private aboveThreshold(statName: string, value: number|undefined, level: Status) {

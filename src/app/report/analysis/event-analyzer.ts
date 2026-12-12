@@ -8,6 +8,8 @@ import { IDeathLookup } from 'src/app/logs/logs.service';
 import { mapSpellId } from 'src/app/logs/models/spell-id.enum';
 import { matchTarget } from 'src/app/report/analysis/utils';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
+import { ResourceType } from 'src/app/logs/interfaces';
+import { levelBefore } from 'src/app/logs/models/fight-data';
 
 export class EventAnalyzer {
   public static EVENT_LEEWAY = 100; // in milliseconds. Allow damage to occur just slightly later than "should" be
@@ -25,6 +27,9 @@ export class EventAnalyzer {
   // tracks currently active buffs
   private buffs: IBuffEvent[] = [];
 
+  // combo point levels over the fight (resources table), sorted
+  private comboSeries: [number, number][];
+
   constructor(analysis: PlayerAnalysis) {
     this.analysis = analysis;
 
@@ -39,6 +44,8 @@ export class EventAnalyzer {
 
     // Merge buff and cast data into a single array to process
     this.events = this.mergeEvents();
+
+    this.comboSeries = [...(analysis.fightData?.resourceSeries?.comboPoints ?? [])].sort((a, b) => a[0] - b[0]);
   }
 
   /**
@@ -111,6 +118,7 @@ export class EventAnalyzer {
         attackPower: currentCast.attackPower ?? 0,
         gcd: spellData.gcd ? GCD_SECONDS : 0
       });
+      this.setResources(details, currentCast);
       casts.push(details);
 
       if (spellData.damageType !== DamageType.NONE) {
@@ -128,6 +136,28 @@ export class EventAnalyzer {
     }
 
     return casts;
+  }
+
+  /**
+   * Energy from the cast event's resource snapshot. Combo points: a finisher's snapshot carries the points
+   * it spent (amount and cost); otherwise the level just before the cast in the resources table.
+   */
+  private setResources(details: CastDetails, cast: ICastData) {
+    const energy = cast.classResources?.find((r) => r.type === ResourceType.ENERGY);
+    if (energy) {
+      details.energy = energy.amount;
+      details.energyCost = energy.cost;
+      details.energyMax = energy.max;
+    }
+
+    const combo = cast.classResources?.find((r) => r.type === ResourceType.COMBO_POINTS);
+    let points: number | undefined;
+    if (combo && details.isFinisher) {
+      points = combo.cost ?? combo.amount;
+    } else if (this.comboSeries.length > 0) {
+      points = levelBefore(this.comboSeries, cast.timestamp) ?? 0;
+    }
+    details.setComboPoints(points);
   }
 
   // merge buff events into cast data in order, so we can just loop over the combined set to process
@@ -268,8 +298,8 @@ export class EventAnalyzer {
     let instancesById: {[id: number]: number} = {};
     let nextCast: ICastData|null;
     let nextDamage: IDamageData|null;
-    let maxDamageTimestamp = spellData.maxDuration > 0 ?
-      cast.castEnd + (spellData.maxDuration * 1000) + (spellData.maxDamageInstances * EventAnalyzer.EVENT_LEEWAY) :
+    let maxDamageTimestamp = cast.maxDuration > 0 ?
+      cast.castEnd + (cast.maxDuration * 1000) + (cast.maxInstances * EventAnalyzer.EVENT_LEEWAY) :
       this.analysis.encounter.end;
 
     const damageEvents = this.damageBySpell[cast.spellId] || [];
@@ -278,7 +308,7 @@ export class EventAnalyzer {
       // cast on "Unknown Actor" in WCL. Try to infer the target first
       // look for a damage event around the time we should expect a hit for the spell
       // and infer the actual target from that instance, if found.
-      const delta = spellData.maxDuration > 0 ? (spellData.maxDuration / spellData.maxDamageInstances) * 1000 : 3000;
+      const delta = cast.maxDuration > 0 ? (cast.maxDuration / cast.maxInstances) * 1000 : 3000;
       const firstDamageTimestamp = cast.castEnd + delta + EventAnalyzer.EVENT_LEEWAY;
       const firstInstance = damageEvents.find((e) =>
         this.matchDamage(cast, spellData, e, firstDamageTimestamp, true));
@@ -304,7 +334,7 @@ export class EventAnalyzer {
     let count = 0;
     i = 0;
 
-    while (nextDamage && (!spellData.maxDamageInstances || count < spellData.maxDamageInstances)) {
+    while (nextDamage && (!cast.maxInstances || count < cast.maxInstances)) {
       if (this.matchDamage(cast, spellData, nextDamage, maxDamageTimestamp)) {
         // Each individual damage instance for AoE can miss individually, so we just count them all without condition
         //
@@ -316,7 +346,7 @@ export class EventAnalyzer {
 
         const maxForDamageId = spellData.maxInstancesPerDamageId ?
           spellData.maxInstancesPerDamageId[damageId] :
-          spellData.maxDamageInstances;
+          cast.maxInstances;
         const countForDamageId = instancesById[damageId] || 0;
         const failed = this.failed(nextDamage);
 
@@ -347,9 +377,9 @@ export class EventAnalyzer {
     const targetDeathTimestamp = this.deaths[key] || this.analysis.encounter.end;
     const checkTruncation = spellData.damageType === DamageType.DOT;
 
-    if (checkTruncation && cast.hits < spellData.maxTicks && targetDeathTimestamp) {
+    if (checkTruncation && cast.hits < cast.maxInstances && targetDeathTimestamp) {
       const lastTick = cast.lastDamageTimestamp || cast.castEnd;
-      const nextTickBy = lastTick + ((spellData.maxDuration / spellData.maxTicks) * 1000);
+      const nextTickBy = lastTick + ((cast.maxDuration / cast.maxInstances) * 1000);
 
       if (targetDeathTimestamp < nextTickBy + EventAnalyzer.EVENT_LEEWAY) {
         cast.truncated = true;

@@ -252,7 +252,7 @@ export class CastStats {
       this._clipStats.castCount++;
 
       if (!cast.failed) {
-        this._clipStats.expectedTicks += cast.truncated ? cast.instances.length : spellData.maxDamageInstances;
+        this._clipStats.expectedTicks += cast.truncated ? cast.instances.length : cast.maxInstances;
       }
 
       if (cast.clippedPreviousCast) {
