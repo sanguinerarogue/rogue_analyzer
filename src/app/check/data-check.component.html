@@ -26,7 +26,7 @@
           <tr><th>Debuff events on enemies</th><td>{{ data.enemyDebuffs.length }}</td></tr>
           <tr><th>Energize events</th><td>{{ data.energize.length }}</td></tr>
           <tr><th>Energy snapshots</th><td>{{ energy.length }}</td></tr>
-          <tr><th>Combo point snapshots</th><td>{{ combo.length }}</td></tr>
+          <tr><th>Combo point snapshots</th><td>{{ combo.length || 'none (Forever logs only record combo point gains; spends are worked out from finishers later)' }}</td></tr>
           <tr><th>Combatant info</th><td>{{ data.combatant ? 'yes' : 'missing' }}</td></tr>
         </table>
       </mat-card-content>

@@ -44,7 +44,7 @@ export interface IAbilityData {
 }
 
 export interface IEventData {
-  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'energize' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuffstack' | 'removedebuff' | 'refreshdebuff';
+  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'energize' | 'resourcechange' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuffstack' | 'removedebuff' | 'refreshdebuff';
   ability: IAbilityData;
   sourceID?: number;
   sourceInstance?: number;
@@ -140,13 +140,15 @@ export interface IClassResource {
   cost?: number;
 }
 
+/** Forever logs call these "resourcechange"; other WCL logs use "energize" */
 export interface IEnergizeData extends IEventData {
-  type: 'energize';
+  type: 'energize' | 'resourcechange';
   sourceID: number;
   targetID: number;
   resourceChange: number;
   resourceChangeType: number;
   otherResourceChange?: number;
+  maxResourceAmount?: number;
   /** amount lost to the resource cap */
   waste?: number;
 }
