@@ -12,7 +12,7 @@ export class LogSummary {
   anon = false;
   encounters: EncounterSummary[];
   actors: Actor[];
-  shadowPriests: Actor[] = [];
+  rogues: Actor[] = [];
   names: {[id: number]: string} = {};
 
   constructor(public id: string, data: IEncountersResponse) {
@@ -45,8 +45,8 @@ export class LogSummary {
         const actor = new Actor(friendlyData, true, this.anon);
         this.names[actor.id] = actor.name;
 
-        if ((friendlyData.icon === 'Priest-Shadow' || friendlyData.icon === 'Priest') && this.hasEncounters(actor)) {
-          this.shadowPriests.push(actor);
+        if (LogSummary.isRogue(friendlyData) && this.hasEncounters(actor)) {
+          this.rogues.push(actor);
         }
         return actor;
       });
@@ -63,6 +63,11 @@ export class LogSummary {
         }
       }
     }
+  }
+
+  /** WCL icons are "Rogue" or "Rogue-<Spec>" (e.g. "Rogue-Combat") for players. */
+  static isRogue(data: { type: string; icon: string; petOwner?: number }) {
+    return data.petOwner === undefined && (data.type === 'Rogue' || data.icon === 'Rogue' || data.icon?.startsWith('Rogue-'));
   }
 
   getEncounter(id: number) {

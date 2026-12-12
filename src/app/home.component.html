@@ -2,7 +2,7 @@
   <div class="content">
     <div class="header">
       <div class="logo"></div>
-      <h1 class="text-primary">Wrath Shadow Priest Analyzer</h1>
+      <h1 class="text-primary">Forever Rogue Analyzer</h1>
     </div>
 
     <mat-card>
@@ -43,9 +43,9 @@
           </mat-form-field>
 
           <mat-form-field class="fill" appearance="outline">
-            <mat-label>Select Player</mat-label>
+            <mat-label>Select Rogue</mat-label>
             <mat-select #selectPlayer formControlName="player">
-              @for (option of summary?.shadowPriests; track option.id) {
+              @for (option of summary?.rogues; track option.id) {
                 <mat-option [value]="option.id">
                   {{option.name}}
                 </mat-option>
@@ -65,7 +65,8 @@
           </mat-form-field>
 
           <div style="text-align: center">
-            <button mat-flat-button color="primary" [disabled]="!formComplete" (click)="analyze($event)">Analyze</button>
+            <button mat-flat-button color="primary" [disabled]="!formComplete" (click)="checkData($event)">Check log data</button>
+            <button mat-stroked-button [disabled]="!formComplete" (click)="analyze($event)">Analyze (old Shadow Priest view)</button>
           </div>
         </form>
       </mat-card-content>

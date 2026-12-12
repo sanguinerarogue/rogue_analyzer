@@ -51,7 +51,7 @@ export class HomeComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.title.setTitle('WOTLK Shadow Analyzer');
+    this.title.setTitle('Forever Rogue Analyzer');
     this.player.valueChanges.subscribe(() => {
       this.filterEncounters();
     })
@@ -96,8 +96,8 @@ export class HomeComponent implements OnInit {
         this.encounter.enable();
         this.player.enable();
 
-        if (summary.shadowPriests.length === 1) {
-          this.player.setValue(summary.shadowPriests[0].id);
+        if (summary.rogues.length === 1) {
+          this.player.setValue(summary.rogues[0].id);
           this.encounterSelect.focus();
         } else {
           this.playerSelect.focus();
@@ -125,6 +125,14 @@ export class HomeComponent implements OnInit {
     const player = this.summary?.getActor(this.player?.value);
 
     this.router.navigateByUrl(`report/${this.logId}/${player?.routeId}/${this.encounter?.value}`);
+  }
+
+  /** M1: open the data check page for the chosen Rogue and fight */
+  checkData(event: Event) {
+    event.preventDefault();
+    const player = this.summary?.getActor(this.player?.value);
+
+    this.router.navigateByUrl(`check/${this.logId}/${player?.routeId}/${this.encounter?.value}`);
   }
 
   private filterEncounters() {
