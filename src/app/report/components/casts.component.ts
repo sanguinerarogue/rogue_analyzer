@@ -53,7 +53,7 @@ export class CastsComponent implements OnInit, OnChanges {
   flaggedCount = 0;
   differOnly = new UntypedFormControl(false);
   /** Sim comparison totals for the casts in view (M5) */
-  simCounts = { match: 0, differ: 0, cantJudge: 0, judged: 0 };
+  simCounts = { match: 0, differ: 0, held: 0, cantJudge: 0, judged: 0 };
   spells: { id: string; name: string }[] = [];
   spellNames!: { [id: string]: string };
 
@@ -179,14 +179,14 @@ export class CastsComponent implements OnInit, OnChanges {
   simLabel(sim: ISimComparison) {
     switch (sim.verdict) {
       case SimVerdict.MATCH: return 'Sim ✓';
-      case SimVerdict.DIFFER: return `Sim: ${sim.wantedName}`;
+      case SimVerdict.DIFFER: return sim.heldCooldowns ? `Sim: ${sim.heldCooldowns.join(' + ')} first` : `Sim: ${sim.wantedName}`;
       case SimVerdict.CANT_JUDGE: return 'Sim ?';
       default: return '';
     }
   }
 
   simClass(sim: ISimComparison) {
-    return `sim-${sim.verdict}`;
+    return sim.heldCooldowns ? 'sim-held' : `sim-${sim.verdict}`;
   }
 
   get hasSim() {
@@ -235,7 +235,10 @@ export class CastsComponent implements OnInit, OnChanges {
     }
 
     const verdict = (v: SimVerdict) => casts.filter((c) => c.sim?.verdict === v).length;
-    this.simCounts = { match: verdict(SimVerdict.MATCH), differ: verdict(SimVerdict.DIFFER), cantJudge: verdict(SimVerdict.CANT_JUDGE), judged: 0 };
+    this.simCounts = {
+      match: verdict(SimVerdict.MATCH), differ: verdict(SimVerdict.DIFFER), cantJudge: verdict(SimVerdict.CANT_JUDGE), judged: 0,
+      held: casts.filter((c) => c.sim?.heldCooldowns).length,
+    };
     this.simCounts.judged = this.simCounts.match + this.simCounts.differ;
     if (this.differOnly.value) {
       casts = casts.filter((c) => c.sim?.verdict === SimVerdict.DIFFER);

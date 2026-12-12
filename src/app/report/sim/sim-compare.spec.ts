@@ -66,6 +66,7 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
       cast(4000, 11294, 'Sinister Strike', 60, 45),
       cast(5000, 11300, 'Eviscerate', 60, 35, 1),
       cast(6000, 11294, 'Sinister Strike', 60, 45),
+      cast(7000, 11300, 'Eviscerate', 35, 35, 5),
       cast(15500, 6774, 'Slice and Dice', 90, 25, 1), // above 80 energy: no Shank
     ],
     buffs: [
@@ -74,7 +75,7 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     ],
     resourceSeries: {
       energy: [],
-      comboPoints: [[1000, 0], [2010, 1], [3010, 0], [4010, 1], [5010, 0], [5500, 5], [6010, 5], [15000, 1], [15510, 0]],
+      comboPoints: [[1000, 0], [2010, 1], [3010, 0], [4010, 1], [5010, 0], [5500, 5], [6010, 5], [6900, 5], [15000, 1], [15510, 0]],
     },
   };
   const casts = analyze(data).report.casts;
@@ -102,6 +103,13 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     expect(sim.verdict).toBe(SimVerdict.DIFFER);
     expect(sim.wantedName).toBe('Eviscerate');
     expect(sim.alsoUsed).toEqual(['Cold Blood']);
+  });
+
+  it('says when a cast differs only because a long cooldown was held', () => {
+    const sim = at(7000).sim!;
+    expect(sim.verdict).toBe(SimVerdict.DIFFER);
+    expect(sim.wantedName).toBe('Adrenaline Rush');
+    expect(sim.heldCooldowns).toEqual(['Adrenaline Rush']);
   });
 
   it('counts a Slice and Dice refresh half a second early as a match (1 s tolerance)', () => {

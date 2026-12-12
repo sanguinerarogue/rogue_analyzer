@@ -100,7 +100,7 @@ export class FightTimeline {
    * The state just before cast `index`, as if it were `shiftSec` later (1) or earlier (-1). Energy moves with the
    * shift at the regen rate; combo points don't. Only what was known before the cast is used for cooldowns.
    */
-  stateAt(index: number, shiftSec = 0, pressedCost = 0): ISimState {
+  stateAt(index: number, shiftSec = 0, pressedCost = 0, unavailable: number[] = []): ISimState {
     const cast = this.casts[index];
     const t = cast.timestamp + shiftSec * 1000;
     const cutoff = Math.min(cast.timestamp, t);
@@ -134,7 +134,8 @@ export class FightTimeline {
       spellKnown: (id) => timeline.spellKnown(id),
       spellCost: (id) => this.costs.get(spellFamily(id)) ?? RANK_OF.get(id)?.energy ?? Spell.get(id)?.energy ?? 0,
       spellCooldown: (id) => timeline.cooldown(id),
-      timeToReady: (id) => timeline.timeToReady(id, t, cutoff),
+      timeToReady: (id) => unavailable.some((u) => spellFamily(u) === spellFamily(id)) ? Infinity :
+        timeline.timeToReady(id, t, cutoff),
       onGcd: (id) => {
         const r = RANK_OF.get(id);
         return r ? r.gcdMs > 0 : (Spell.get(id)?.gcd ?? false) && !!LADDER_OF.get(id);
@@ -163,7 +164,7 @@ export class FightTimeline {
     return this.usedFamilies.has(fam);
   }
 
-  private cooldown(id: number): number {
+  cooldown(id: number): number {
     const r = RANK_OF.get(id);
     if (r) return Math.max(r.cooldownMs, r.categoryCooldownMs) / 1000;
     return Spell.get(id)?.cooldown ?? 0;

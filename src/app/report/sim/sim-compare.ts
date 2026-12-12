@@ -30,11 +30,18 @@ export interface ISimComparison {
   alsoUsed: string[];
   /** Matched only with the 1 s tolerance */
   withinTolerance?: boolean;
+  /**
+   * Differ only because a long cooldown was ready (the sim presses it first): with those cooldowns set aside, the
+   * cast matches the rest of the rotation.
+   */
+  heldCooldowns?: string[];
 }
 
 export const SIM_RULES = {
   /** Same decision within this many seconds counts as a match (docs/SCOPE.md: energy ticks, reaction time) */
   toleranceSec: 1,
+  /** Cooldowns at least this long (s) count as "held" when the only difference is that one of them was ready */
+  heldCooldownSec: 60,
 };
 
 /** Casts that aren't part of a damage rotation; pressing them isn't judged. */
@@ -77,23 +84,29 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
   const pressed = spellFamily(cast.castId);
   const cost = cast.energyCost ?? 0;
   const tol = SIM_RULES.toleranceSec;
-  const now = rotation.decide(timeline.stateAt(index, 0, cost));
   const names = (d: IAplDecision) => d.alsoUsed.map(spellName);
   const isPressed = (d: IAplDecision) => d.kind === 'cast' && d.spellId !== undefined && spellFamily(d.spellId) === pressed;
 
-  if (isPressed(now)) {
-    return { verdict: SimVerdict.MATCH, row: now.row, reason: `Rotation row ${now.row}: ${now.condition}.`, alsoUsed: names(now) };
-  }
-
-  // Same decision within the tolerance: a second earlier (less energy, timers further out) or later.
-  for (const shift of [-tol, tol]) {
-    const d = rotation.decide(timeline.stateAt(index, shift, cost));
-    if (isPressed(d)) {
-      return {
-        verdict: SimVerdict.MATCH, row: d.row, withinTolerance: true, alsoUsed: names(d),
-        reason: `The sim makes this press ${tol} s ${shift < 0 ? 'earlier' : 'later'} (row ${d.row}: ${d.condition}).`,
-      };
+  /** The sim's pick now, then a second earlier and later (the tolerance); the first that matches, else the pick now. */
+  const decide = (held: number[]): { d: IAplDecision; shift: number } => {
+    const now = rotation.decide(timeline.stateAt(index, 0, cost, held));
+    if (isPressed(now)) return { d: now, shift: 0 };
+    for (const shift of [-tol, tol]) {
+      const d = rotation.decide(timeline.stateAt(index, shift, cost, held));
+      if (isPressed(d)) return { d, shift };
     }
+    return { d: now, shift: 0 };
+  };
+
+  const first = decide([]);
+  const now = first.d;
+  if (isPressed(now)) {
+    return first.shift === 0 ?
+      { verdict: SimVerdict.MATCH, row: now.row, reason: `Rotation row ${now.row}: ${now.condition}.`, alsoUsed: names(now) } :
+      {
+        verdict: SimVerdict.MATCH, row: now.row, withinTolerance: true, alsoUsed: names(now),
+        reason: `The sim makes this press ${tol} s ${first.shift < 0 ? 'earlier' : 'later'} (row ${now.row}: ${now.condition}).`,
+      };
   }
 
   if (now.kind === 'unknown') {
@@ -110,9 +123,31 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
   }
 
   const wanted = now.spellId!;
-  const wantedId = Spell.get(wanted)?.mainId ?? wanted;
-  return {
-    verdict: SimVerdict.DIFFER, wantedId, wantedName: spellName(wanted), row: now.row, alsoUsed: also,
-    reason: `The sim would press ${spellName(wanted)}${before} (row ${now.row}: ${now.condition}).`,
+  const result: ISimComparison = {
+    verdict: SimVerdict.DIFFER, wantedId: Spell.get(wanted)?.mainId ?? wanted, wantedName: spellName(wanted), row: now.row,
+    alsoUsed: also, reason: `The sim would press ${spellName(wanted)}${before} (row ${now.row}: ${now.condition}).`,
   };
+
+  // A long cooldown that was ready (Adrenaline Rush, or Vanish for Garrote) makes every cast differ until it is
+  // pressed. Set those aside and see whether the cast matches the rest of the rotation.
+  const held: number[] = [];
+  let rest = now;
+  while (rest.kind === 'cast' && !isPressed(rest) && held.length < 4) {
+    const cooldowns = [rest.spellId!, ...rest.alsoUsed]
+      .filter((id) => timeline.cooldown(id) >= SIM_RULES.heldCooldownSec && !held.includes(id));
+    if (cooldowns.length === 0) break;
+    held.push(...cooldowns);
+    rest = decide(held).d;
+  }
+  if (held.length > 0) {
+    const heldNames = [...new Set(held.map(spellName))];
+    if (isPressed(rest)) {
+      result.heldCooldowns = heldNames;
+      result.reason = `${heldNames.join(' and ')} ready: the sim would use ${heldNames.length > 1 ? 'them' : 'it'} first ` +
+        `(row ${now.row}: ${now.condition}). Apart from that, ${cast.name} matches the rotation (row ${rest.row}).`;
+    } else if (rest.kind === 'cast' && spellFamily(rest.spellId!) !== spellFamily(wanted)) {
+      result.reason += ` Setting ${heldNames.join(' and ')} aside, it would press ${spellName(rest.spellId!)} (row ${rest.row}).`;
+    }
+  }
+  return result;
 }

@@ -136,6 +136,7 @@
     // M5 sim comparison
     &.sim-match { border-color: #5aa564; color: #5aa564; }
     &.sim-differ { border-color: #e06c4c; color: #e06c4c; }
+    &.sim-held { border-color: #d9b44a; color: #d9b44a; }
     &.sim-cant-judge { border-color: #888; color: #aaa; }
   }
 
@@ -145,6 +146,7 @@
 
     .sim-match { color: #5aa564; }
     .sim-differ { color: #e06c4c; }
+    .sim-held { color: #d9b44a; }
     .sim-cant-judge { color: #aaa; }
   }
 

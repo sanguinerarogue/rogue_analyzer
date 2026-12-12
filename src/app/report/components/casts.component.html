@@ -30,7 +30,10 @@
   @if (hasSim) {
     <div class="sim-summary" matTooltip="Each GCD cast compared with what the WoWSims Forever rotation would press in the same situation (1 s tolerance). Off-GCD and utility casts aren't judged." matTooltipClass="tooltip">
       Sim comparison: <span class="sim-match">{{ simCounts.match }} match</span>,
-      <span class="sim-differ">{{ simCounts.differ }} differ</span>,
+      <span class="sim-differ">{{ simCounts.differ }} differ</span>
+      @if (simCounts.held > 0) {
+        (<span class="sim-held">{{ simCounts.held }} only because a cooldown was held</span>)
+      },
       <span class="sim-cant-judge">{{ simCounts.cantJudge }} can't judge</span>
       @if (simCounts.judged > 0) {
         ({{ (100 * simCounts.match / simCounts.judged).toFixed(0) }}% of judged casts match)
