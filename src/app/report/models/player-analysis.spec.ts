@@ -62,8 +62,10 @@ describe('PlayerAnalysis with Rogue spells', () => {
   const analysis = new PlayerAnalysis(log, 14, 'Stabby', new CombatantInfo(), LogsService.encounterEvents(data));
   const casts = analysis.report.casts;
 
-  it('keeps only casts of tracked Rogue spells', () => {
-    expect(casts.map((c) => c.name)).toEqual(['Sinister Strike', 'Slice and Dice', 'Sinister Strike', 'Eviscerate']);
+  it('lists casts of spells not in the Rogue table as unresolved', () => {
+    expect(casts.map((c) => c.name)).toEqual(['Sinister Strike', 'Slice and Dice', 'Sinister Strike', 'Eviscerate', 'Not a Rogue spell']);
+    const unknown = casts[4];
+    expect(unknown.flags.map((f) => f.label)).toContain('Unresolved');
   });
 
   it('attaches damage and marks avoided attacks', () => {
@@ -79,7 +81,7 @@ describe('PlayerAnalysis with Rogue spells', () => {
     expect(casts[3].spellId).toBe(SpellId.EVISCERATE);
     expect(casts[3].downranked).toBe(true); // rank 8 of 9
     expect(casts[3].rank).toBe(8);
-    expect(casts.every((c) => c.gcd === 1)).toBe(true);
+    expect(casts.slice(0, 4).every((c) => c.gcd === 1)).toBe(true);
     expect(analysis.totalGcds).toBe(60);
   });
 

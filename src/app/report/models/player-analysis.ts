@@ -58,12 +58,16 @@ export class PlayerAnalysis {
   /** M3 fight scorecard, built on first use from the unfiltered fight data */
   get scorecard(): IScorecard | undefined {
     if (!this._scorecard && this.fightData) {
-      const bossIds = this.log.actors
-        .filter((a) => !a.friendly && a.type === 'Boss' && a.encounterIds.includes(this.encounter.id))
-        .map((a) => a.id);
-      this._scorecard = buildScorecard(this.fightData, bossIds);
+      this._scorecard = buildScorecard(this.fightData, this.bossIds);
     }
     return this._scorecard;
+  }
+
+  /** Boss actors in this fight */
+  get bossIds(): number[] {
+    return this.log.actors
+      .filter((a) => !a.friendly && a.type === 'Boss' && a.encounterIds.includes(this.encounter.id))
+      .map((a) => a.id);
   }
 
   get targetIds(): number[] {

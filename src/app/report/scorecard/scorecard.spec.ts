@@ -158,10 +158,17 @@ describe('buildScorecard', () => {
     expect(item('poison-instant').value).toBe('1');
   });
 
-  it('lists Shank always and talent cooldowns once pressed', () => {
-    expect(card.cooldowns.map((c) => `${c.label} ${c.value}`)).toEqual(['Shank 1 / 11', 'Cold Blood 1 / 1']);
+  it('lists Shank and Vanish always and talent cooldowns once pressed (no talents in the log)', () => {
+    expect(card.cooldowns.map((c) => `${c.label} ${c.value}`)).toEqual(['Shank 1 / 11', 'Cold Blood 1 / 1', 'Vanish 0 / 1']);
     expect(card.cooldowns[0].grade).toBe(Grade.POOR);
     expect(card.cooldowns[1].grade).toBe(Grade.GOOD);
+    expect(card.cooldowns[2].grade).toBe(Grade.POOR);
+  });
+
+  it('lists a talent cooldown that was never pressed when the talents have it (M5)', () => {
+    const withTalents = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130453, rank: 1 }] } as any }), [BOSS]);
+    expect(withTalents.cooldowns.map((c) => c.label)).toContain('Adrenaline Rush');
+    expect(withTalents.cooldowns.map((c) => c.label)).not.toContain('Blade Flurry');
   });
 
   it("says can't judge without resource levels", () => {

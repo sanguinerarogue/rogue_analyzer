@@ -2,6 +2,8 @@ import { CastDetails } from 'src/app/report/models/cast-details';
 import { DamageType, Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { HitType } from 'src/app/logs/models/hit-type.enum';
+import { IInterruptData } from 'src/app/logs/interfaces';
+import { SimVerdict } from 'src/app/report/sim/sim-compare';
 
 /**
  * Cast list flags (M4): plain facts about a cast that are worth a look. They are not the sim comparison (M5);
@@ -21,6 +23,9 @@ export enum FlagKind {
   MISSING_TICKS = 'missing-ticks',
   FAILED = 'failed',
   GAP = 'gap',
+  PARRIED_MELEE = 'parried',
+  INTERRUPT = 'interrupt',
+  UNRESOLVED = 'unresolved',
 }
 
 export interface ICastFlag {
@@ -45,6 +50,8 @@ export const CAST_FLAG_RULES = {
   meleeGapFactor: 2.5,
   /** Energy at the cap within this long after Thistle Tea isn't flagged */
   thistleTeaGraceMs: 2000,
+  /** An interrupt event this soon after a Kick belongs to it */
+  interruptWindowMs: 500,
 };
 
 /** Finishers that deal damage; their value grows with combo points. Slice and Dice, Expose Armor and Kidney Shot are left out. */
@@ -53,6 +60,10 @@ const DAMAGE_FINISHERS = [SpellId.EVISCERATE, SpellId.RUPTURE, SpellId.DEATH_MAR
 export interface IFlagContext {
   /** Timestamps of the player's auto-attack swings (any outcome), sorted */
   swings: number[];
+  /** Timestamps of the player's auto-attacks that were parried, sorted */
+  parries?: number[];
+  /** The player's successful interrupts */
+  interrupts?: IInterruptData[];
   /** Fight end, or the boss's death */
   end: number;
 }
@@ -73,11 +84,41 @@ export function flagCasts(casts: CastDetails[], ctx: IFlagContext) {
       });
     }
 
+    // Only when it goes against the rotation: some rotations use finishers below 5 points (the owner, 2026-12-12).
     if (DAMAGE_FINISHERS.includes(cast.spellId) && cast.comboPoints !== undefined &&
-        cast.comboPoints < CAST_FLAG_RULES.finisherMinComboPoints) {
+        cast.comboPoints < CAST_FLAG_RULES.finisherMinComboPoints && cast.sim?.verdict === SimVerdict.DIFFER) {
       flags.push({
         kind: FlagKind.LOW_COMBO_FINISHER, severity: FlagSeverity.NOTICE, label: `${cast.name} at ${cast.comboPoints} CP`,
-        detail: `Finisher used at ${cast.comboPoints} combo point${cast.comboPoints === 1 ? '' : 's'}.`,
+        detail: `Finisher used at ${cast.comboPoints} combo point${cast.comboPoints === 1 ? '' : 's'}, where the sim ` +
+          `would press ${cast.sim.wantedName}.`,
+      });
+    }
+
+    if (data?.unresolved) {
+      flags.push({
+        kind: FlagKind.UNRESOLVED, severity: FlagSeverity.INFO, label: 'Unresolved',
+        detail: 'Not in the Rogue spell table: listed, but not analysed or judged.',
+      });
+    }
+
+    if (cast.spellId === SpellId.KICK && ctx.interrupts) {
+      const hit = ctx.interrupts.find((e) => e.timestamp >= cast.castEnd - 50 &&
+        e.timestamp <= cast.castEnd + CAST_FLAG_RULES.interruptWindowMs);
+      flags.push(hit ? {
+        kind: FlagKind.INTERRUPT, severity: FlagSeverity.INFO, label: `Interrupted ${hit.extraAbility?.name ?? 'a cast'}`,
+        detail: `Kick interrupted ${hit.extraAbility?.name ?? 'a cast'}.`,
+      } : {
+        kind: FlagKind.INTERRUPT, severity: FlagSeverity.INFO, label: 'No interrupt',
+        detail: 'Kick didn\'t interrupt anything.',
+      });
+    }
+
+    const parried = parriedSince(casts, i, ctx);
+    if (parried > 0) {
+      flags.push({
+        kind: FlagKind.PARRIED_MELEE, severity: FlagSeverity.WARNING, label: `Melee parried ×${parried}`,
+        detail: `${parried} auto-attack${parried === 1 ? ' was' : 's were'} parried since the previous GCD cast: ` +
+          `standing in front of the target (attacks from behind can't be parried).`,
       });
     }
 
@@ -120,6 +161,20 @@ export function flagCasts(casts: CastDetails[], ctx: IFlagContext) {
 
     cast.flags = flags.sort((a, b) => b.severity - a.severity);
   });
+}
+
+/** Parried auto-attacks after the previous GCD cast, up to and including this one (GCD casts only). */
+function parriedSince(casts: CastDetails[], index: number, ctx: IFlagContext): number {
+  const cast = casts[index];
+  if (!ctx.parries?.length || cast.gcd === 0) {
+    return 0;
+  }
+  let prev: CastDetails | undefined;
+  for (let j = index - 1; j >= 0; j--) {
+    if (casts[j].gcd > 0) { prev = casts[j]; break; }
+  }
+  const from = prev ? prev.castEnd : -Infinity;
+  return ctx.parries.filter((t) => t > from && t <= cast.castEnd).length;
 }
 
 function afterThistleTea(casts: CastDetails[], index: number) {

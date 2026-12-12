@@ -1,10 +1,12 @@
 import * as wcl from 'src/app/logs/interfaces';
+import { talentRanks } from 'src/app/logs/models/talent-ids';
 import { ResourceType } from 'src/app/logs/interfaces';
 import { auraUptimes, IFightData, levelBefore } from 'src/app/logs/models/fight-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
 import { Buff } from 'src/app/logs/models/buff-data';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
+import { HitType } from 'src/app/logs/models/hit-type.enum';
 import { OnUseTrinkets } from 'src/app/logs/models/on-use-trinkets.generated';
 
 export { levelBefore };
@@ -49,6 +51,8 @@ interface IThreshold { good: number; okay: number; lowerIsBetter?: boolean }
 export const SCORECARD_RULES = {
   sliceAndDiceUptime: { good: 0.90, okay: 0.80 },
   meleeUptime: { good: 0.95, okay: 0.90 },
+  /** Parried auto-attacks (count): attacks from behind can't be parried, so any parry means standing in front */
+  parriedMelee: { good: 0, okay: 2, lowerIsBetter: true },
   /** Share of the fight spent at the energy cap */
   energyCapTime: { good: 0.02, okay: 0.05, lowerIsBetter: true },
   /** Share of builders pressed at 5 combo points */
@@ -127,6 +131,7 @@ export function buildScorecard(data: IFightData, bossIds: number[]): IScorecard 
   const items = [
     sliceAndDice(ctx),
     melee(ctx),
+    parriedMelee(ctx),
     energyAtCap(ctx),
     comboPointsWasted(ctx),
     ...dots(ctx),
@@ -224,6 +229,20 @@ function melee(ctx: IContext): IScoreItem {
     value: pct(uptime),
     detail: gaps ? `${gaps} gap${gaps > 1 ? 's' : ''} without auto-attacks, ${secs(downtime)} in total` : 'no gaps',
     grade: grade(uptime, SCORECARD_RULES.meleeUptime),
+  };
+}
+
+/** Auto-attacks parried: the Rogue was in front of the target (M5 review, the owner) */
+function parriedMelee(ctx: IContext): IScoreItem {
+  const swings = ctx.data.damage.filter((d) => d.ability.guid === SpellId.MELEE && d.sourceID === ctx.data.playerId &&
+    d.timestamp >= ctx.start && d.timestamp <= ctx.end);
+  const parried = swings.filter((d) => d.hitType === HitType.PARRY).length;
+  return {
+    key: 'parried',
+    label: 'Parried auto-attacks',
+    value: `${parried}`,
+    detail: parried ? `${parried} of ${swings.length} swings parried: standing in front of the target` : 'none: behind the target',
+    grade: grade(parried, SCORECARD_RULES.parriedMelee),
   };
 }
 
@@ -423,18 +442,20 @@ function poisons(ctx: IContext): IScoreItem[] {
 
 interface ICooldownDef {
   id: SpellId;
-  /** Shown even when never pressed. Talent and racial cooldowns only show once pressed (see RULES.md). */
+  /** Shown even when never pressed (baseline Rogue abilities). */
   always?: boolean;
+  /** Talent spell id: shown when the log's talents have it (M5), else only once pressed. Racials only show once pressed. */
+  talent?: number;
 }
 
 export const SCORECARD_COOLDOWNS: ICooldownDef[] = [
   { id: SpellId.SHANK, always: true },
-  { id: SpellId.COLD_BLOOD },
-  { id: SpellId.ADRENALINE_RUSH },
-  { id: SpellId.BLADE_FLURRY },
-  { id: SpellId.VANISH },
-  { id: SpellId.PREPARATION },
-  { id: SpellId.PREMEDITATION },
+  { id: SpellId.COLD_BLOOD, talent: 14177 },
+  { id: SpellId.ADRENALINE_RUSH, talent: 13750 },
+  { id: SpellId.BLADE_FLURRY, talent: 13877 },
+  { id: SpellId.VANISH, always: true },
+  { id: SpellId.PREPARATION, talent: 14185 },
+  { id: SpellId.PREMEDITATION, talent: 14183 },
   { id: SpellId.BLOOD_FURY },
   { id: SpellId.BERSERKING },
 ];
@@ -466,11 +487,13 @@ function distinctUses(times: number[], gapMs = 1000) {
 
 function cooldowns(ctx: IContext): IScoreItem[] {
   const rows: IScoreItem[] = [];
+  const talents = talentRanks(ctx.data.combatant)?.ranks;
 
   for (const def of SCORECARD_COOLDOWNS) {
     const spell = Spell.get(def.id);
     const used = ctx.casts.filter((c) => spellIds(def.id).includes(c.ability.guid)).length;
-    if (!spell || (used === 0 && !def.always)) continue;
+    const hasTalent = def.talent !== undefined && (talents?.get(def.talent) ?? 0) > 0;
+    if (!spell || (used === 0 && !def.always && !hasTalent)) continue;
     rows.push(cooldownItem(`cd-${def.id}`, spell.name, used, Math.max(used, possibleUses(ctx.duration, spell.cooldown * 1000))));
   }
 

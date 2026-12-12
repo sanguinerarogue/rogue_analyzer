@@ -31,6 +31,8 @@ export interface IFightData {
    * Missing when the table couldn't be read.
    */
   resourceSeries?: IResourceSeries;
+  /** The player's successful interrupts (Kick). Missing in older callers. */
+  interrupts?: wcl.IInterruptData[];
   /** True if any event list hit the request cap and may be cut short */
   truncated: boolean;
 }

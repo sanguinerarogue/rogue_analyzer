@@ -5,6 +5,7 @@ import { HitType, isFailedHit } from 'src/app/logs/models/hit-type.enum';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import { flagCasts } from 'src/app/report/analysis/cast-flags';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
+import { compareWithSim } from 'src/app/report/sim/sim-compare';
 
 export class CastsAnalyzer {
   private static MAX_LATENCY = 1000; // ignore latency for gaps large enough to represent intentional movement
@@ -59,6 +60,8 @@ export class CastsAnalyzer {
       }
     }
 
+    // The sim comparison goes first: the low combo point finisher flag only shows when the sim disagrees.
+    this.compareWithSim();
     this.flag();
     return new Report(this.analysis, this.casts);
   }
@@ -66,11 +69,24 @@ export class CastsAnalyzer {
   /** Cast list flags (M4) */
   private flag() {
     const playerId = this.analysis.actor?.id;
-    const swings = (this.analysis.fightData?.damage ?? [])
+    const melee = (this.analysis.fightData?.damage ?? [])
       .filter((d) => d.ability.guid === SpellId.MELEE && d.sourceID === playerId)
-      .map((d) => d.timestamp)
-      .sort((a, b) => a - b);
-    flagCasts(this.casts, { swings, end: this.analysis.encounter.end });
+      .sort((a, b) => a.timestamp - b.timestamp);
+    flagCasts(this.casts, {
+      swings: melee.map((d) => d.timestamp),
+      parries: melee.filter((d) => d.hitType === HitType.PARRY).map((d) => d.timestamp),
+      interrupts: this.analysis.fightData?.interrupts,
+      end: this.analysis.encounter.end,
+    });
+  }
+
+  /** Sim comparison (M5) */
+  private compareWithSim() {
+    const data = this.analysis.fightData;
+    if (!data) {
+      return;
+    }
+    compareWithSim(this.casts, data, this.analysis.bossIds);
   }
 
   private setCastLatency(current: CastDetails, spellData: ISpellData, index: number) {
