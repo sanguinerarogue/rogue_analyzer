@@ -52,8 +52,9 @@ The build is read from the talents in the log. There is no manual override.
 3. **Cast list**: every cast in order with energy, combo points and flags (carried over from the
    Shadow Priest analyzer).
 4. **Works well on a phone.**
+5. **Readable on a computer**: text meets WCAG AA contrast on every page (added 2026-12-12; done before phone work).
 
-**Version 1 is done when** all four items work on the Elder Tangleclaw test log and on one log
+**Version 1 is done when** all five items work on the Elder Tangleclaw test log and on one log
 from a second build.
 
 ## Later (not version 1)
@@ -109,6 +110,7 @@ test log of its own):
 | M4 | Cast list | Version 1 item 3 with energy and combo points |
 | M5 | Sim comparison | Version 1 item 2: the rotation file is evaluated at every cast |
 | M6 | Biggest losses | Tabled: moved to Later (2026-12-12) |
+| UX | Desktop polish (added 2026-12-12, before M7) | Readable contrast on every page (WCAG AA, 4.5:1 for text), shared colour tokens in `src/styles/styles.scss`, obvious desktop rough edges fixed |
 | M7 | Phone polish | Layout checked on a phone-sized screen |
 
 ## Decisions

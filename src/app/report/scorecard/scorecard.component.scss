@@ -1,13 +1,9 @@
-$good: #66bb6a;
-$okay: #ffca28;
-$poor: #ef5350;
-$muted: #9e9e9e;
-
+// Grade colours come from the tokens in src/styles/styles.scss (WCAG AA on --app-surface).
 .scorecard {
   margin: 0 0 16px 0;
 
   h4 {
-    margin: 8px 0 2px 0;
+    margin: 12px 0 2px 0;
   }
 
   h5 {
@@ -29,33 +25,36 @@ $muted: #9e9e9e;
 }
 
 .tile {
-  background: rgba(255, 255, 255, 0.05);
-  border-left: 4px solid $muted;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-muted);
   border-radius: 4px;
   padding: 8px 12px;
 
   .label {
     font-size: 0.85em;
-    color: #bbb;
+    color: var(--app-text-secondary);
   }
 
   .value {
     font-size: 1.6em;
     margin: 2px 0;
+    color: var(--app-text);
   }
 
   .badge {
     font-size: 0.5em;
+    font-weight: 500;
     vertical-align: middle;
-    padding: 2px 6px;
+    padding: 2px 8px;
     border-radius: 8px;
     margin-left: 6px;
-    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid currentColor;
   }
 
   .detail {
     font-size: 0.8em;
-    color: #999;
+    color: var(--app-text-secondary);
   }
 }
 
@@ -69,12 +68,17 @@ $muted: #9e9e9e;
   display: flex;
   justify-content: space-between;
   padding: 6px 10px;
-  border-left: 4px solid $muted;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-muted);
   border-radius: 4px;
+
+  .value {
+    font-weight: 500;
+  }
 }
 
-@each $name, $color in (good: $good, okay: $okay, poor: $poor) {
+@each $name, $color in (good: var(--app-good), okay: var(--app-okay), poor: var(--app-poor)) {
   .grade-#{$name} {
     border-left-color: $color;
 
@@ -85,7 +89,7 @@ $muted: #9e9e9e;
 }
 
 .grade-cant-judge .value {
-  color: $muted;
+  color: var(--app-muted);
 }
 
 @media screen and (max-width: 500px) {
