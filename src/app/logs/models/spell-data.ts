@@ -39,6 +39,17 @@ function data(params: Partial<ISpellData> = {}): ISpellData {
 }
 
 /**
+ * Ranks in the WoWSims ladders that players can't learn on WoW Forever (Classic book ranks), so the
+ * highest learnable rank is the one below. Confirmed by the owner: Eviscerate 9. Deadly Poison V is the
+ * same kind of book rank (the test log uses rank IV); poisons are auras only today, so it matters only if
+ * poison applications are ever checked for rank.
+ */
+export const NOT_ON_FOREVER = new Set<number>([
+  31016, // Eviscerate rank 9
+  25349, // Deadly Poison V
+]);
+
+/**
  * Spell data for a Rogue ability, read from the WoWSims Forever ladder of the same name: every rank
  * id, the max rank's energy cost, cooldown, GCD, duration and combo points. `params` adds what the
  * game files don't say (how the damage arrives, builder/finisher role) and can override the rest.
@@ -54,7 +65,8 @@ function fromSim(key: RogueLadderKey, params: Partial<ISpellData> = {}): ISpellD
     name: max.name.replace(/ [IVX]+$/, ''),
     simLadder: key,
     rankIds,
-    maxRank: ranks.length > 1 ? ranks.length : undefined,
+    // Highest rank a player can have on Forever; a lower rank counts as downranked.
+    maxRank: ranks.length > 1 ? ranks.filter((r) => !NOT_ON_FOREVER.has(r.id)).length : undefined,
     cooldown: Math.max(max.cooldownMs, max.categoryCooldownMs) / 1000,
     gcd: max.gcdMs > 0,
     energy: max.energy,
@@ -86,7 +98,8 @@ export class Spell {
 
   public static rank(id: number, data: ISpellData) {
     if (id === data.mainId) {
-      return data.maxRank;
+      // The ladder's top rank, which can be above maxRank when it isn't learnable on Forever.
+      return data.maxRank === undefined ? undefined : Object.keys(data.rankIds).length + 1;
     }
 
     return data.rankIds[id];

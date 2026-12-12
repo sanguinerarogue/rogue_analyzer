@@ -39,6 +39,10 @@ describe('Rogue spell table', () => {
 
     // Eviscerate rank 8 in the log; the sim data has a rank 9 (31016)
     expect(Spell.rank(11300, Spell.baseData(SpellId.EVISCERATE))).toBe(8);
+    // Book ranks that can't be learned on Forever don't count as the max rank.
+    expect(Spell.baseData(SpellId.EVISCERATE).maxRank).toBe(8);
+    expect(Spell.rank(SpellId.EVISCERATE, Spell.baseData(SpellId.EVISCERATE))).toBe(9);
+    expect(Spell.baseData(SpellId.SINISTER_STRIKE).maxRank).toBe(8);
   });
 
   it('uses the max rank of each ladder as the SpellId', () => {

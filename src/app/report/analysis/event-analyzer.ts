@@ -103,11 +103,12 @@ export class EventAnalyzer {
       }
 
       const spellData = Spell.get(castId);
+      const rank = Spell.rank(castId, spellData);
       const details = new CastDetails({
         castId,
         spellId: spellData.mainId,
-        rank: Spell.rank(castId, spellData),
-        downranked: castId !== spellData.mainId,
+        rank,
+        downranked: rank !== undefined && spellData.maxRank !== undefined && rank < spellData.maxRank,
         ability: currentCast.ability,
         sourceId: currentCast.sourceID,
         targetId: currentCast.targetID,
