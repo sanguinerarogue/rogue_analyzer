@@ -10,6 +10,8 @@ import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { Actor } from 'src/app/logs/models/actor';
 import { CombatantInfo } from 'src/app/logs/models/combatant-info';
 import { EventPreprocessor } from 'src/app/report/analysis/event-preprocessor';
+import { IFightData } from 'src/app/logs/models/fight-data';
+import { buildScorecard, IScorecard } from 'src/app/report/scorecard/scorecard';
 
 export class PlayerAnalysis {
   public log: LogSummary;
@@ -20,6 +22,10 @@ export class PlayerAnalysis {
   public events!: IEncounterEvents;
   public report!: Report;
   public totalGcds!: number;
+  /** Everything read for this fight, unfiltered (M1). Missing in older callers and some tests. */
+  public fightData?: IFightData;
+
+  private _scorecard?: IScorecard;
 
   private _rawEvents: IEncounterEvents;
 
@@ -32,19 +38,32 @@ export class PlayerAnalysis {
     return `${logId}:${encounterId}:${playerId}`;
   }
 
-  constructor(log: LogSummary, encounterId: number, playerId: string, actorInfo: CombatantInfo, events: IEncounterEvents) {
+  constructor(log: LogSummary, encounterId: number, playerId: string, actorInfo: CombatantInfo, events: IEncounterEvents,
+              fightData?: IFightData) {
     this.log = log;
     this.encounter = log.getEncounter(encounterId) as EncounterSummary;
     this.playerId = playerId;
     this.actor = log.getActorByRouteId(playerId) as Actor;
     this.actorInfo = actorInfo;
     this._rawEvents = events;
+    this.fightData = fightData;
 
     this.analyze();
   }
 
   get title() {
     return `${this.actor.name} - ${this.encounter.description}`
+  }
+
+  /** M3 fight scorecard, built on first use from the unfiltered fight data */
+  get scorecard(): IScorecard | undefined {
+    if (!this._scorecard && this.fightData) {
+      const bossIds = this.log.actors
+        .filter((a) => !a.friendly && a.type === 'Boss' && a.encounterIds.includes(this.encounter.id))
+        .map((a) => a.id);
+      this._scorecard = buildScorecard(this.fightData, bossIds);
+    }
+    return this._scorecard;
   }
 
   get targetIds(): number[] {

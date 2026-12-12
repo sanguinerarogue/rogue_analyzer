@@ -1,0 +1,31 @@
+<section class="scorecard">
+  <h4>Fight scorecard</h4>
+  <p class="text-subdued scope">
+    {{ scorecard.durationSeconds }}s{{ targetName ? ', boss numbers on ' + targetName : '' }}.
+    Thresholds: see docs/RULES.md.
+  </p>
+
+  <div class="tiles">
+    @for (item of scorecard.items; track item.key) {
+      <div class="tile" [class]="'tile grade-' + item.grade">
+        <div class="label">{{ item.label }}</div>
+        <div class="value">{{ item.value }} @if (gradeLabel[item.grade]) {<span class="badge">{{ gradeLabel[item.grade] }}</span>}</div>
+        @if (item.detail) {
+          <div class="detail">{{ item.detail }}</div>
+        }
+      </div>
+    }
+  </div>
+
+  @if (scorecard.cooldowns.length) {
+    <h5>Cooldowns used / possible</h5>
+    <div class="cooldowns">
+      @for (cd of scorecard.cooldowns; track cd.key) {
+        <div [class]="'cooldown grade-' + cd.grade">
+          <span class="label">{{ cd.label }}</span>
+          <span class="value">{{ cd.value }}</span>
+        </div>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,99 @@
+$good: #66bb6a;
+$okay: #ffca28;
+$poor: #ef5350;
+$muted: #9e9e9e;
+
+.scorecard {
+  margin: 0 0 16px 0;
+
+  h4 {
+    margin: 8px 0 2px 0;
+  }
+
+  h5 {
+    font-size: 1.1em;
+    font-weight: normal;
+    margin: 16px 0 8px 0;
+  }
+
+  .scope {
+    margin: 0 0 10px 0;
+    font-size: 0.85em;
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid $muted;
+  border-radius: 4px;
+  padding: 8px 12px;
+
+  .label {
+    font-size: 0.85em;
+    color: #bbb;
+  }
+
+  .value {
+    font-size: 1.6em;
+    margin: 2px 0;
+  }
+
+  .badge {
+    font-size: 0.5em;
+    vertical-align: middle;
+    padding: 2px 6px;
+    border-radius: 8px;
+    margin-left: 6px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .detail {
+    font-size: 0.8em;
+    color: #999;
+  }
+}
+
+.cooldowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 10px;
+}
+
+.cooldown {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-left: 4px solid $muted;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+@each $name, $color in (good: $good, okay: $okay, poor: $poor) {
+  .grade-#{$name} {
+    border-left-color: $color;
+
+    .value, .badge {
+      color: $color;
+    }
+  }
+}
+
+.grade-cant-judge .value {
+  color: $muted;
+}
+
+@media screen and (max-width: 500px) {
+  .tiles, .cooldowns {
+    grid-template-columns: 1fr;
+  }
+
+  .tile .value {
+    font-size: 1.3em;
+  }
+}

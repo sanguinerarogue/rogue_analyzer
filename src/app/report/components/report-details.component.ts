@@ -23,6 +23,7 @@ import { CastDetails } from 'src/app/report/models/cast-details';
 import { CastsComponent } from 'src/app/report/components/casts.component';
 import { SummaryComponent } from 'src/app/report/components/summary.component';
 import { Spell } from 'src/app/logs/models/spell-data';
+import { ScorecardComponent } from 'src/app/report/scorecard/scorecard.component';
 
 @Component({
   selector: 'report-details',
@@ -37,6 +38,7 @@ import { Spell } from 'src/app/logs/models/spell-data';
     MatTabsModule,
     CastsComponent,
     SummaryComponent,
+    ScorecardComponent,
   ],
   templateUrl: './report-details.component.html',
   styleUrls: ['./report-details.component.scss'],
@@ -56,6 +58,11 @@ export class ReportDetailsComponent implements OnInit {
   loading = true;
   showDownrankWarning = false;
   tabs!: ITab[];
+
+  get scorecardTarget() {
+    const id = this.analysis?.scorecard?.primaryTargetId;
+    return id !== undefined ? this.analysis.log.getActorName(id) : undefined;
+  }
 
   constructor(private changeDetectorRef: ChangeDetectorRef,
               private route: ActivatedRoute,

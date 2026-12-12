@@ -11,9 +11,10 @@ When WoWSims updates it, replace the file (don't hand-edit it) and regenerate th
 
 ```
 git clone --depth 1 --filter=blob:none --sparse https://github.com/wowsims/forever wf
-git -C wf sparse-checkout set sim/rogue sim/core/spelldata ui/specs/rogue
+git -C wf sparse-checkout set sim/rogue sim/core/spelldata ui/specs/rogue assets/database
 cp wf/ui/specs/rogue/dps/apls/default.apl.json notes/wowsims/rogue-default.apl.json
 node tools/gen-rogue-spell-data.mjs wf
+node tools/gen-on-use-trinkets.mjs wf
 ```
 
 What the rotation uses (for M5): 29 priority rows driven by `var` toggles (Use Backstab, Use Expose Armor, Use Vanish for

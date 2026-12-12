@@ -38,6 +38,11 @@ export interface IEventsResponse {
   nextPageTimestamp?: number;
 }
 
+/** report/tables/resources: one series per actor, data = [timestamp, amount] */
+export interface IResourcesTableResponse {
+  series?: { id: number; name: string; data: [number, number][] }[];
+}
+
 export interface IAbilityData {
   name: string;
   guid: number;
