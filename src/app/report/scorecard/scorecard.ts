@@ -170,11 +170,12 @@ function sliceAndDice(ctx: IContext): IScoreItem {
   const events = ctx.data.buffs.filter((e) => ids.includes(e.ability.guid) && e.targetID === ctx.data.playerId);
   const up = auraUptimes(events, ctx.start, ctx.end)[0];
   const uptime = up ? up.uptime / ctx.duration : 0;
+  const casts = ctx.casts.filter((c) => spellIds(SpellId.SLICE_AND_DICE).includes(c.ability.guid)).length;
   return {
     key: 'snd',
     label: 'Slice and Dice uptime',
     value: pct(uptime),
-    detail: up ? `${up.applications} applications` : 'never applied',
+    detail: up ? `${casts} cast${casts === 1 ? '' : 's'}` : 'never applied',
     grade: grade(uptime, SCORECARD_RULES.sliceAndDiceUptime),
   };
 }
