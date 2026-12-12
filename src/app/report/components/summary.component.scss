@@ -20,15 +20,18 @@
   }
 }
 
+// Narrow screens: a two-column grid that grows with the content (the fixed-height column wrap
+// pushed fields off the side when a tab had many of them).
 @media screen and (max-width: 760px) {
   .summary {
-    height: 150px;
-    max-height: 150px;
-      margin: 0.5em 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: none;
+    margin: 0.5em 0;
 
     > div {
-      padding-bottom: 2px;
-      width: calc(50% - 6px);
+      width: auto;
+      padding: 2px 4px;
 
       &.break {
         display: none;

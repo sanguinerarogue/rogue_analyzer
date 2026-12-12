@@ -38,3 +38,21 @@
     color: var(--app-poor);
   }
 }
+
+@media screen and (max-width: 500px) {
+  .data-check {
+    padding: 8px;
+
+    h1 {
+      font-size: 1.5em;
+    }
+
+    table {
+      font-size: 0.9em;
+
+      td, th {
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+}

@@ -44,7 +44,7 @@
     justify-content: center;
     padding: 1em;
 
-    .mat-form-field {
+    mat-form-field {
       display: inline-block;
       min-width: 30%;
       max-width: 45%;
@@ -60,14 +60,31 @@
     line-height: 46px;
 
     .title {
-      margin-left: 0.5em;
+      margin-left: 0.25em;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .home-link {
+      padding: 0 4px 0 8px;
+    }
+
+    .link {
+      padding-right: 8px;
     }
   }
 
   .report {
     .inputs {
-      .mat-form-field {
-        width: 45%;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 12px 12px 0;
+
+      mat-form-field {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
       }
     }
   }
