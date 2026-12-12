@@ -1,7 +1,6 @@
 <div class="home">
   <div class="content">
     <div class="header">
-      <div class="logo"></div>
       <h1 class="text-primary">Forever Rogue Analyzer</h1>
     </div>
 
@@ -64,9 +63,9 @@
             </mat-select>
           </mat-form-field>
 
-          <div style="text-align: center">
-            <button mat-flat-button color="primary" [disabled]="!formComplete" (click)="checkData($event)">Check log data</button>
-            <button mat-stroked-button [disabled]="!formComplete" (click)="analyze($event)">Cast timeline (work in progress)</button>
+          <div class="actions">
+            <button mat-flat-button color="primary" [disabled]="!formComplete" (click)="analyze($event)">Analyze fight</button>
+            <button mat-stroked-button [disabled]="!formComplete" (click)="checkData($event)">Check log data</button>
           </div>
         </form>
       </mat-card-content>

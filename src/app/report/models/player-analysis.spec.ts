@@ -79,8 +79,8 @@ describe('PlayerAnalysis with Rogue spells', () => {
 
   it('uses rank and GCD from the sim data', () => {
     expect(casts[3].spellId).toBe(SpellId.EVISCERATE);
-    expect(casts[3].downranked).toBe(true); // rank 8 of 9
     expect(casts[3].rank).toBe(8);
+    expect(casts[3].downranked).toBe(false); // rank 9 can't be learned on Forever
     expect(casts.slice(0, 4).every((c) => c.gcd === 1)).toBe(true);
     expect(analysis.totalGcds).toBe(60);
   });

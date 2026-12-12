@@ -6,8 +6,19 @@
   font-size: 26px;
   line-height: 56px;
 
+  .home-link {
+    display: flex;
+    align-items: center;
+    padding: 0 4px 0 16px;
+    color: var(--app-text-secondary);
+
+    &:hover {
+      color: var(--app-text);
+    }
+  }
+
   .title {
-    margin-left: 1em;
+    margin-left: 0.5em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

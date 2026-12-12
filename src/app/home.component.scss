@@ -9,10 +9,12 @@
 
     .header {
       text-align: center;
+    }
 
-      .logo {
-
-      }
+    .actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
     }
 
     .report-form {

@@ -30,15 +30,61 @@ $theme: mat.m2-define-dark-theme((
 @include mat.snack-bar-theme($theme);
 @include mat.tabs-theme($theme);
 @include mat.toolbar-theme($theme);
+@include mat.tooltip-theme($theme);
+
+/*
+ * Colour tokens. Every text colour is checked for WCAG AA contrast (at least 4.5:1) against the
+ * surface it sits on; the ratio on --app-surface is noted beside it. Use these variables in
+ * component styles instead of new hex values.
+ */
+:root {
+  color-scheme: dark;
+
+  --app-bg: #121212;        // page
+  --app-surface: #1e1e1e;   // cards, tiles, cast rows
+  --app-surface-2: #2a2a2a; // hover, chips, nested blocks
+  --app-border: #3d3d3d;
+
+  --app-text: #e6e6e6;            // 13.9:1 on surface
+  --app-text-secondary: #b3b3b3;  // 7.9:1 on surface
+  --app-accent: #9fa8da;          // numbers, timestamps, links (7.2:1)
+  --app-spell: #f48fb1;           // ability names, damage (7.5:1)
+  --app-spell-crit: #ffb2cc;
+
+  --app-good: #66bb6a;    // 7.0:1
+  --app-okay: #ffca28;    // 10.9:1
+  --app-poor: #ff7961;    // 6.5:1
+  --app-warning: #ff8a65; // 7.2:1
+  --app-muted: #b3b3b3;
+
+  // Material surfaces, darkened so coloured text keeps its contrast.
+  --mat-app-background-color: var(--app-bg);
+  --mat-app-text-color: var(--app-text);
+  --mat-expansion-container-background-color: var(--app-surface);
+  --mat-expansion-container-text-color: var(--app-text);
+  --mat-expansion-header-text-color: var(--app-text);
+  --mat-expansion-header-description-color: var(--app-text-secondary);
+  --mat-expansion-header-hover-state-layer-color: rgba(255, 255, 255, 0.06);
+  --mat-expansion-header-focus-state-layer-color: rgba(255, 255, 255, 0.08);
+  --mat-card-elevated-container-color: var(--app-surface);
+  --mat-card-outlined-container-color: var(--app-surface);
+  --mat-card-subtitle-text-color: var(--app-text-secondary);
+  --mat-select-panel-background-color: #2a2a2a;
+  --mat-tooltip-container-color: #3a3a3a;
+  --mat-tooltip-supporting-text-color: #f5f5f5;
+  --mat-snack-bar-container-color: #2a2a2a;
+}
 
 html, body {
   height: 100%;
 }
 
 body {
-  background-color: mat.m2-get-color-from-palette(mat.$m2-dark-theme-background-palette, 'background');
+  background-color: var(--app-bg);
+  color: var(--app-text);
   margin: 0;
   font-family: Roboto, "Helvetica Neue", sans-serif;
+  line-height: 1.4;
 }
 
 h1 {
@@ -57,9 +103,7 @@ h4 {
 }
 
 .tooltip {
-  background-color: mat.m2-get-color-from-palette(mat.$m2-dark-theme-background-palette, 'background');
-  padding: 4px 8px;
-  font-size: 0.8em;
+  font-size: 0.85em;
 }
 
 form mat-form-field {
@@ -87,62 +131,66 @@ form mat-form-field {
 .mat-button-toggle-checked > button,
 .mat-button-toggle-checked:hover > button {
   background-color: mat.m2-get-color-from-palette(mat.$m2-dark-theme-background-palette, 'selected-button');
-  color: mat.m2-get-color-from-palette(mat.$m2-indigo-palette, 200);
-}
-
-.logo {
-  display: inline-block;
-  height: 56px;
-  width: 56px;
-  background: no-repeat url('/shadow/assets/shadowform.jpg');
+  color: var(--app-accent);
 }
 
 .app-bar {
-  background-color: mat.m2-get-color-from-palette(mat.$m2-dark-theme-background-palette, 'app-bar');
+  background-color: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
 }
 
 .text-primary {
-  color: mat.m2-get-color-from-palette(mat.$m2-indigo-palette, 300);
+  color: var(--app-accent);
 }
 
 .text-subdued {
-  color: #999;
+  color: var(--app-text-secondary);
 }
 
 .table-accent {
-  color: mat.m2-get-color-from-palette(mat.$m2-indigo-palette, 200);
+  color: var(--app-accent);
 }
 
 .spell-accent {
-  color: mat.m2-get-color-from-palette(mat.$m2-pink-palette, 100);
+  color: var(--app-spell);
 }
 
 .spell-accent.crit {
-  color: mat.m2-get-color-from-palette(mat.$m2-pink-palette, 300);
+  color: var(--app-spell-crit);
+  font-weight: 500;
 }
 
+// Row markers (cast-status bars): fills, not text.
 .warning {
-  background-color: orangered;
+  background-color: var(--app-poor);
 }
 
 .notice {
-  background-color: gold;
+  background-color: var(--app-okay);
 }
 
 .text-warning {
-  color: orangered;
+  color: var(--app-warning);
 }
 
 .text-notice {
-  color: gold;
+  color: var(--app-okay);
 }
 
 a {
-  color: mat.m2-get-color-from-palette(mat.$m2-indigo-palette, 200);
+  color: var(--app-accent);
+}
+
+a:hover {
+  color: #c5cae9;
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
 }
 
 .snackbar {
-  background-color: mat.m2-get-color-from-palette(mat.$m2-dark-theme-background-palette, 'app-bar');
-  color: mat.m2-get-color-from-palette(mat.$m2-indigo-palette, 100);
+  background-color: var(--app-surface-2);
+  color: var(--app-text);
 }
-
