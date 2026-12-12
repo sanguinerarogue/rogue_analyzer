@@ -48,6 +48,9 @@ thewellnamed's Wrath Shadow Priest analyzer, so much of the code is still priest
   anything outside this app, and don't add any other secrets to the repository.
 - No accounts, no stored user data, no analytics. Everything runs in the user's browser.
 - Don't commit players' names or report data beyond the test logs listed in `docs/SCOPE.md`.
+- No personally identifying information in PR titles, PR bodies, PR or issue comments, commit
+  messages or files: no real names, emails or "Requested by <name>" lines. Refer to "the owner".
+  A hidden attribution HTML comment with the GitHub login is allowed.
 
 ## Testing against real logs
 
