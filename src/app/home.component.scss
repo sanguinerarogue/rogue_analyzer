@@ -34,8 +34,39 @@
   }
 }
 
-@media screen and (max-width: 500px) {
-  .home .content .report-form {
-    width: 100%;
+// Phones: no vertical offset (it pushed the title off small screens), full-width form, stacked buttons.
+@media screen and (max-width: 560px) {
+  .home {
+    align-items: flex-start;
+
+    .content {
+      margin-top: 0;
+      width: 100%;
+      padding: 8px 12px 24px;
+      box-sizing: border-box;
+
+      .header h1 {
+        font-size: 1.6em;
+        margin: 0.5em 0;
+      }
+
+      .report-form {
+        width: 100%;
+      }
+
+      .actions {
+        flex-direction: column;
+
+        button {
+          width: 100%;
+          min-height: 44px;
+        }
+      }
+    }
+
+    .footer {
+      margin-top: 12px;
+      line-height: 2;
+    }
   }
 }
