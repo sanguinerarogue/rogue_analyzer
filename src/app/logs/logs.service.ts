@@ -11,6 +11,7 @@ import { LogSummary } from 'src/app/logs/models/log-summary';
 import { PSEUDO_SPELL_BASE } from 'src/app/logs/models/spell-id.enum';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { ICombatantData, IDebuffData } from 'src/app/logs/interfaces';
+import { IFightData } from 'src/app/logs/models/fight-data';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import { SettingsService } from 'src/app/settings.service';
 
@@ -21,6 +22,7 @@ export class LogsService {
   private static API_KEY = 'e4352951d03e9da9a1f6d89de81e130a';
   private static API_URL = 'https://forever.warcraftlogs.com/v1';
   private static MAX_EVENT_REQUESTS = 10;
+  private static MAX_FIGHT_DATA_REQUESTS = 30;
 
   public static TRACKED_CASTS = Object.keys(Spell.dataBySpellId)
     .map((k) => parseInt(k))
@@ -48,6 +50,7 @@ export class LogsService {
   private eventCache: { [id: string]: IEncounterEvents} = {};
   private bossDebuffCache: { [id: string]: any} = {};
   private playerCache: { [id: string]: any} = {};
+  private fightDataCache: { [id: string]: IFightData } = {};
 
   constructor(private http: HttpClient, private settingsSvc: SettingsService) {}
 
@@ -222,6 +225,66 @@ export class LogsService {
       );
   }
 
+  /**
+   * M1: fetch everything the Rogue analysis needs for one player in one fight, unfiltered by any
+   * spell table: casts, damage, buffs on the player, debuffs the player put on enemies, energy and
+   * combo point gains, enemy deaths, and the combatantinfo event (talents, gear, stats).
+   * Players are matched by id, so anonymous reports work too.
+   */
+  getFightData(log: LogSummary, actor: Actor, encounterId: number): Observable<IFightData> {
+    const encounter = log.getEncounter(encounterId);
+    if (!encounter) {
+      return throwError(() => `Fight ${encounterId} not found in report ${log.id}`);
+    }
+
+    const cacheId = `${log.id}:${encounterId}:${actor.id}`;
+    if (this.fightDataCache.hasOwnProperty(cacheId)) {
+      return of(this.fightDataCache[cacheId]);
+    }
+
+    const id = actor.id;
+    const fetch = <T extends wcl.IEventData>(type: string, extra: any) =>
+      this.requestAllEvents<T>(log.id, type, this.makeParams(encounter, extra));
+
+    return combineLatest([
+      this.getPlayerInfo(log, actor, encounterId).pipe(map(() => this.playerCache[`${log.id}:${encounterId}:${id}`] as ICombatantData | undefined)),
+      fetch<wcl.ICastData>('casts', { sourceid: id }),
+      fetch<wcl.IDamageData>('damage-done', { sourceid: id }),
+      fetch<wcl.IBuffData>('buffs', { filter: `target.id = ${id}` }),
+      fetch<wcl.IDebuffData>('debuffs', { hostility: 1, filter: `source.id = ${id}` }),
+      fetch<wcl.IEnergizeData>('summary', { filter: `type = "energize" AND target.id = ${id}` }),
+      fetch<wcl.IDeathData>('deaths', { hostility: 1 }),
+    ]).pipe(
+      map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths]) => {
+        const data: IFightData = {
+          logId: log.id,
+          encounterId,
+          playerId: id,
+          start: encounter.start,
+          end: encounter.end,
+          combatant,
+          casts: casts.events,
+          damage: damage.events,
+          buffs: buffs.events,
+          enemyDebuffs: enemyDebuffs.events,
+          energize: energize.events.filter((e) => e.type === 'energize'),
+          deaths: deaths.events.reduce((lookup, death) => {
+            lookup[`${death.targetID}:${death.targetInstance}`] = death.timestamp;
+            return lookup;
+          }, {} as IDeathLookup),
+          truncated: [casts, damage, buffs, enemyDebuffs, energize, deaths].some((r) => r.truncated),
+        };
+
+        this.fightDataCache[cacheId] = data;
+        return data;
+      }),
+      catchError((err: HttpErrorResponse | string) => {
+        const message = typeof err === 'string' ? err : (err.error?.error || err.message);
+        return throwError(() => `Error fetching fight data: ${message}`);
+      })
+    );
+  }
+
   private apiUrl(path: string) {
     return `${LogsService.API_URL}/${path}`;
   }
@@ -268,6 +331,34 @@ export class LogsService {
         } else {
           return of(newEvents);
         }
+      })
+    );
+  }
+
+  /**
+   * Fetch every page of an event view, up to MAX_FIGHT_DATA_REQUESTS pages.
+   * `truncated` is true if pages were left unfetched.
+   */
+  private requestAllEvents<T extends wcl.IEventData>(
+    id: string,
+    type: string,
+    params: any,
+    events: T[] = [],
+    depth = 1): Observable<{ events: T[], truncated: boolean }>
+  {
+    const url = `${LogsService.API_URL}/report/events/${type}/${id}`;
+
+    return this.http.get<wcl.IEventsResponse>(url, { params }).pipe(
+      switchMap((response) => {
+        const all = events.concat(response.events as T[]);
+        const more = !!response.nextPageTimestamp && response.nextPageTimestamp < params.end;
+
+        if (more && depth < LogsService.MAX_FIGHT_DATA_REQUESTS) {
+          const next = Object.assign({}, params, { start: response.nextPageTimestamp });
+          return this.requestAllEvents<T>(id, type, next, all, depth + 1).pipe(delay(50));
+        }
+
+        return of({ events: all, truncated: more });
       })
     );
   }

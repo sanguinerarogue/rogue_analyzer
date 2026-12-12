@@ -1,0 +1,127 @@
+<div class="data-check">
+  <p><a routerLink="/">&larr; Back</a></p>
+  <h1>Data check</h1>
+  <p class="text-subdued">What the analyzer read from Warcraft Logs for this Rogue and fight (milestone M1).</p>
+
+  @if (loading) {
+    <mat-spinner diameter="32"></mat-spinner>
+  }
+
+  @if (error) {
+    <mat-card><mat-card-content class="error">{{ error }}</mat-card-content></mat-card>
+  }
+
+  @if (data && !loading) {
+    <mat-card>
+      <mat-card-content>
+        <h2>{{ player?.name }} &middot; {{ encounter?.description }}</h2>
+        <p>{{ log?.title }} &middot; <a [href]="log?.url" target="_blank">open on Warcraft Logs</a></p>
+        @if (data.truncated) {
+          <p class="error">Some event lists hit the request limit and may be incomplete.</p>
+        }
+        <table class="counts">
+          <tr><th>Casts (completed)</th><td>{{ completedCasts }}</td></tr>
+          <tr><th>Damage events</th><td>{{ data.damage.length }}</td></tr>
+          <tr><th>Buff events on player</th><td>{{ data.buffs.length }}</td></tr>
+          <tr><th>Debuff events on enemies</th><td>{{ data.enemyDebuffs.length }}</td></tr>
+          <tr><th>Energize events</th><td>{{ data.energize.length }}</td></tr>
+          <tr><th>Energy snapshots</th><td>{{ energy.length }}</td></tr>
+          <tr><th>Combo point snapshots</th><td>{{ combo.length }}</td></tr>
+          <tr><th>Combatant info</th><td>{{ data.combatant ? 'yes' : 'missing' }}</td></tr>
+        </table>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-content>
+        <h2>Talents</h2>
+        <p>{{ talents?.text }}</p>
+        <details><summary>Raw talent data</summary>
+          <pre>{{ (data.combatant?.talentTree ?? data.combatant?.talents) | json }}</pre>
+        </details>
+        <h2>Stats</h2>
+        <table>
+          @for (stat of combatantStats; track stat[0]) {
+            <tr><th>{{ stat[0] }}</th><td>{{ stat[1] }}</td></tr>
+          }
+        </table>
+        <h2>Gear</h2>
+        <table>
+          <tr><th>Item</th><th>Item level</th><th>Enchant</th><th>Gems</th></tr>
+          @for (item of data.combatant?.gear ?? []; track $index) {
+            @if (item.id) {
+              <tr>
+                <td>{{ item.name ?? item.id }}</td>
+                <td>{{ item.itemLevel ?? '' }}</td>
+                <td>{{ item.permanentEnchant ?? '' }}</td>
+                <td>{{ item.gems?.length ?? 0 }}</td>
+              </tr>
+            }
+          }
+        </table>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-content>
+        <h2>Casts</h2>
+        <table>
+          @for (c of casts; track c.abilityId) {
+            <tr><td>{{ c.name }}</td><td class="num">{{ c.count }}</td><td class="id">{{ c.abilityId }}</td></tr>
+          }
+        </table>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-content>
+        <h2>Energy gains</h2>
+        <p>Wasted at the cap: {{ energyWasted }}</p>
+        <table>
+          <tr><th>Source</th><th>Count</th><th>Gained</th><th>Wasted</th></tr>
+          @for (g of energyGains; track g.abilityId) {
+            <tr><td>{{ g.name }}</td><td class="num">{{ g.count }}</td><td class="num">{{ g.gained }}</td><td class="num">{{ g.wasted }}</td></tr>
+          }
+        </table>
+        <h2>Combo point gains</h2>
+        <table>
+          <tr><th>Source</th><th>Count</th><th>Gained</th><th>Wasted</th></tr>
+          @for (g of comboGains; track g.abilityId) {
+            <tr><td>{{ g.name }}</td><td class="num">{{ g.count }}</td><td class="num">{{ g.gained }}</td><td class="num">{{ g.wasted }}</td></tr>
+          }
+        </table>
+        <details><summary>First 20 energy / combo point snapshots</summary>
+          <table>
+            <tr><th>Time (s)</th><th>Energy</th></tr>
+            @for (p of energy.slice(0, 20); track $index) {
+              <tr><td class="num">{{ seconds(p.timestamp) | number:'1.1-1' }}</td><td class="num">{{ p.amount }}/{{ p.max }}</td></tr>
+            }
+          </table>
+          <table>
+            <tr><th>Time (s)</th><th>Combo points</th></tr>
+            @for (p of combo.slice(0, 20); track $index) {
+              <tr><td class="num">{{ seconds(p.timestamp) | number:'1.1-1' }}</td><td class="num">{{ p.amount }}/{{ p.max }}</td></tr>
+            }
+          </table>
+        </details>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-content>
+        <h2>Buffs on the player</h2>
+        <table>
+          @for (b of buffs; track b.abilityId) {
+            <tr><td>{{ b.name }}</td><td class="num">{{ b.percent | percent:'1.0-1' }}</td><td class="id">{{ b.abilityId }}</td></tr>
+          }
+        </table>
+        <h2>Debuffs on enemies</h2>
+        <table>
+          @for (b of debuffs; track b.abilityId) {
+            <tr><td>{{ b.name }}</td><td class="num">{{ b.percent | percent:'1.0-1' }}</td><td class="id">{{ b.abilityId }}</td></tr>
+          }
+        </table>
+      </mat-card-content>
+    </mat-card>
+  }
+</div>

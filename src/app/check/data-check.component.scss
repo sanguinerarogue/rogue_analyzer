@@ -1,0 +1,40 @@
+.data-check {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 16px;
+
+  mat-card {
+    margin-bottom: 16px;
+  }
+
+  table {
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    width: 100%;
+
+    th, td {
+      text-align: left;
+      padding: 2px 8px 2px 0;
+    }
+
+    td.num {
+      text-align: right;
+    }
+
+    td.id {
+      opacity: 0.6;
+      font-size: smaller;
+      text-align: right;
+    }
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: smaller;
+  }
+
+  .error {
+    color: #ff6b6b;
+  }
+}

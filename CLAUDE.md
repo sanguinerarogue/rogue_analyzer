@@ -41,6 +41,10 @@ thewellnamed's Wrath Shadow Priest analyzer, so much of the code is still priest
   from M2) is the source of truth. Replace the file when WoWSims updates it; don't hand-copy its
   logic. A cast that can't be evaluated is "can't judge", never a mistake.
 
+- `LogsService.getFightData` (M1) reads everything for one Rogue in one fight, by player id and
+  unfiltered by spell tables (`src/app/logs/models/fight-data.ts` has the helpers). The data check
+  page at `#/check/<report>/<player>/<fight>` shows what was read; use it to verify fetch changes.
+
 ## Privacy and keys
 
 - Use only the owner's own Warcraft Logs v1 key (client `rogue_analyzer`), never the original

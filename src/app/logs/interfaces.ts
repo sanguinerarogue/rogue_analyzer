@@ -44,8 +44,13 @@ export interface IAbilityData {
 }
 
 export interface IEventData {
-  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuff' | 'refreshdebuff';
+  type: 'combatantinfo' | 'cast' | 'begincast' | 'damage' | 'death' | 'energize' | 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack' | 'applydebuff' | 'applydebuffstack' | 'removedebuffstack' | 'removedebuff' | 'refreshdebuff';
   ability: IAbilityData;
+  sourceID?: number;
+  sourceInstance?: number;
+  /** Resource snapshot of the source at this event (casts, energize); WCL resource types below */
+  classResources?: IClassResource[];
+  fight?: number;
   stack?: number;
   timestamp: number;
   targetID: number;
@@ -57,7 +62,8 @@ export interface IEventData {
 export interface ICastData extends IEventData {
   type: 'cast' | 'begincast';
   sourceID: number;
-  spellPower: number;
+  spellPower?: number;
+  attackPower?: number;
   hitPoints: number;
   maxHitPoints: number;
 }
@@ -78,10 +84,11 @@ export interface IDeathData extends IEventData {
 
 export interface IBuffData extends IEventData {
   type: 'applybuff' | 'removebuff' | 'refreshbuff' | 'applybuffstack' | 'removebuffstack';
+  sourceID?: number;
 }
 
 export interface IDebuffData extends IEventData {
-  type: 'applydebuff' | 'removedebuff' | 'refreshdebuff' | 'applydebuffstack'
+  type: 'applydebuff' | 'removedebuff' | 'refreshdebuff' | 'applydebuffstack' | 'removedebuffstack'
 }
 
 export interface ICombatantData extends IEventData {
@@ -93,8 +100,55 @@ export interface ICombatantData extends IEventData {
   critSpell: number;
   hasteSpell: number;
   hitSpell: number;
+  agility?: number;
+  strength?: number;
+  critMelee?: number;
+  hasteMelee?: number;
+  hitMelee?: number;
+  expertise?: number;
+  attackPower?: number;
   gear: ICombatantItem[];
   auras: ICombatantAura[];
+  /**
+   * Talents. Classic-style logs give one entry per tree ({ id: points }); some give one entry per
+   * talent. The exact Forever shape is checked on the data check page (M1), see talents.ts.
+   */
+  talents?: ICombatantTalent[];
+  talentTree?: ICombatantTalent[];
+}
+
+export interface ICombatantTalent {
+  id: number;
+  icon?: string;
+  rank?: number;
+  [key: string]: unknown;
+}
+
+/** WCL resource types (classResources[].type, energize resourceChangeType) */
+export enum ResourceType {
+  MANA = 0,
+  RAGE = 1,
+  FOCUS = 2,
+  ENERGY = 3,
+  COMBO_POINTS = 4,
+}
+
+export interface IClassResource {
+  type: number;
+  amount: number;
+  max: number;
+  cost?: number;
+}
+
+export interface IEnergizeData extends IEventData {
+  type: 'energize';
+  sourceID: number;
+  targetID: number;
+  resourceChange: number;
+  resourceChangeType: number;
+  otherResourceChange?: number;
+  /** amount lost to the resource cap */
+  waste?: number;
 }
 
 export interface ICombatantAura {
@@ -106,7 +160,12 @@ export interface ICombatantAura {
 
 export interface ICombatantItem {
   id: number;
+  slot?: number;
+  itemLevel?: number;
+  icon?: string;
+  name?: string;
   permanentEnchant?: number;
+  temporaryEnchant?: number;
   gems?: { id: number }[];
 }
 

@@ -136,7 +136,7 @@ export class EventAnalyzer {
         castStart: startingCast?.timestamp || currentCast.timestamp,
         castEnd: currentCast.timestamp,
         buffs: castBuffs.map((b) => b.data),
-        spellPower: currentCast.spellPower,
+        spellPower: currentCast.spellPower ?? 0,
         haste: activeStats!.totalHaste - 1,
         gcd: spellData.gcd ? activeStats!.gcd : 0
       });
