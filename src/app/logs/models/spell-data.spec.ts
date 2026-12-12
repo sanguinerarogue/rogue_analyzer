@@ -43,6 +43,8 @@ describe('Rogue spell table', () => {
     expect(Spell.baseData(SpellId.EVISCERATE).maxRank).toBe(8);
     expect(Spell.rank(SpellId.EVISCERATE, Spell.baseData(SpellId.EVISCERATE))).toBe(9);
     expect(Spell.baseData(SpellId.SINISTER_STRIKE).maxRank).toBe(8);
+    expect(Spell.baseData(SpellId.BACKSTAB).maxRank).toBe(8);
+    expect(Spell.baseData(SpellId.FEINT).maxRank).toBe(4);
   });
 
   it('uses the max rank of each ladder as the SpellId', () => {

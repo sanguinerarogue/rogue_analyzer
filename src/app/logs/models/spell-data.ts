@@ -40,12 +40,14 @@ function data(params: Partial<ISpellData> = {}): ISpellData {
 
 /**
  * Ranks in the WoWSims ladders that players can't learn on WoW Forever (Classic book ranks), so the
- * highest learnable rank is the one below. Confirmed by the owner: Eviscerate 9. Deadly Poison V is the
- * same kind of book rank (the test log uses rank IV); poisons are auras only today, so it matters only if
- * poison applications are ever checked for rank.
+ * highest learnable rank is the one below. Confirmed by the owner: Eviscerate 9, Backstab 9, Feint 5.
+ * Deadly Poison V is the same kind of book rank (the test log uses rank IV); poisons are auras only
+ * today, so it matters only if poison applications are ever checked for rank.
  */
 export const NOT_ON_FOREVER = new Set<number>([
   31016, // Eviscerate rank 9
+  25300, // Backstab rank 9
+  25302, // Feint rank 5
   25349, // Deadly Poison V
 ]);
 
