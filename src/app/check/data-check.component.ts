@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { DecimalPipe, JsonPipe, PercentPipe } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -47,7 +47,11 @@ export class DataCheckComponent implements OnInit {
   energy: IResourcePoint[] = [];
   combo: IResourcePoint[] = [];
 
-  constructor(private route: ActivatedRoute, private logs: LogsService, private title: Title) {}
+  // The app is zoneless: async results must ask for change detection explicitly.
+  constructor(private route: ActivatedRoute,
+              private logs: LogsService,
+              private title: Title,
+              private changeDetectorRef: ChangeDetectorRef) {}
 
   ngOnInit() {
     this.title.setTitle('Data check - Forever Rogue Analyzer');
@@ -84,10 +88,12 @@ export class DataCheckComponent implements OnInit {
         this.energy = resourceTimeline(data, ResourceType.ENERGY);
         this.combo = resourceTimeline(data, ResourceType.COMBO_POINTS);
         this.loading = false;
+        this.changeDetectorRef.markForCheck();
       },
       error: (err) => {
         this.error = typeof err === 'string' ? err : (err?.message ?? 'Unknown error');
         this.loading = false;
+        this.changeDetectorRef.markForCheck();
       }
     });
   }

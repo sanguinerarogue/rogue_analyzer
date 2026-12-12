@@ -43,11 +43,14 @@ describe('LogsService', () => {
     const summaries = http.match(byView('summary') as any);
     expect(summaries.length).toBe(2);
     const combatantReq = summaries.find((r) => r.request.params.get('filter')!.includes('combatantinfo'))!;
-    const energizeReq = summaries.find((r) => r.request.params.get('filter')!.includes('energize'))!;
-    expect(energizeReq.request.params.get('filter')).toContain('target.id = 13');
+    const energizeReq = summaries.find((r) => r.request.params.get('filter')!.includes('resourcechange'))!;
+    expect(energizeReq.request.params.get('sourceid')).toBe('13');
     expect(combatantReq.request.params.get('api_key')).toBe('e4352951d03e9da9a1f6d89de81e130a');
     combatantReq.flush({ events: [{ type: 'combatantinfo', talents: [{ id: 0 }, { id: 41 }, { id: 20 }], gear: [], auras: [] }] });
-    energizeReq.flush({ events: [{ type: 'energize', resourceChangeType: 3, resourceChange: 20, targetID: 13, ability: { guid: 5171, name: 'x' } }] });
+    energizeReq.flush({ events: [
+      { type: 'resourcechange', resourceChangeType: 4, resourceChange: 1, targetID: 13, ability: { guid: 11294, name: 'Sinister Strike' } },
+      { type: 'cast', targetID: 13, ability: { guid: 1, name: 'not a resource event' } },
+    ] });
 
     const castReq = http.expectOne(byView('casts') as any);
     expect(castReq.request.params.get('sourceid')).toBe('13');
@@ -59,12 +62,17 @@ describe('LogsService', () => {
 
     http.expectOne(byView('damage-done') as any).flush({ events: [] });
     const buffReq = http.expectOne(byView('buffs') as any);
-    expect(buffReq.request.params.get('filter')).toBe('target.id = 13');
-    buffReq.flush({ events: [] });
+    expect(buffReq.request.params.get('sourceid')).toBe('13');
+    buffReq.flush({ events: [
+      { type: 'applybuff', targetID: 13, sourceID: 6, ability: { guid: 1, name: 'Renew' } },
+      { type: 'applybuff', targetID: 2, sourceID: 13, ability: { guid: 2, name: 'not on the player' } },
+    ] });
     const debuffReq = http.expectOne(byView('debuffs') as any);
     expect(debuffReq.request.params.get('hostility')).toBe('1');
-    expect(debuffReq.request.params.get('filter')).toBe('source.id = 13');
-    debuffReq.flush({ events: [] });
+    debuffReq.flush({ events: [
+      { type: 'applydebuff', targetID: 50, sourceID: 13, ability: { guid: 3, name: 'Deadly Poison IV' } },
+      { type: 'applydebuff', targetID: 50, sourceID: 4, ability: { guid: 4, name: 'someone else' } },
+    ] });
     http.expectOne(byView('deaths') as any).flush({ events: [{ targetID: 50, targetInstance: 0, timestamp: 219000 }] });
 
     castPage2.flush({ events: [{ type: 'cast', timestamp: 6000 }] });
@@ -73,6 +81,8 @@ describe('LogsService', () => {
     expect(result).toBeDefined();
     expect(result!.casts.length).toBe(2);
     expect(result!.energize.length).toBe(1);
+    expect(result!.buffs.map((b) => b.ability.name)).toEqual(['Renew']);
+    expect(result!.enemyDebuffs.map((b) => b.ability.name)).toEqual(['Deadly Poison IV']);
     expect(result!.combatant?.talents?.length).toBe(3);
     expect(result!.deaths['50:0']).toBe(219000);
     expect(result!.truncated).toBe(false);

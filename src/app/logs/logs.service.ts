@@ -250,9 +250,12 @@ export class LogsService {
       this.getPlayerInfo(log, actor, encounterId).pipe(map(() => this.playerCache[`${log.id}:${encounterId}:${id}`] as ICombatantData | undefined)),
       fetch<wcl.ICastData>('casts', { sourceid: id }),
       fetch<wcl.IDamageData>('damage-done', { sourceid: id }),
-      fetch<wcl.IBuffData>('buffs', { filter: `target.id = ${id}` }),
-      fetch<wcl.IDebuffData>('debuffs', { hostility: 1, filter: `source.id = ${id}` }),
-      fetch<wcl.IEnergizeData>('summary', { filter: `type = "energize" AND target.id = ${id}` }),
+      // Forever's v1 API ignores source.id / target.id filters (checked on the test log), so:
+      // buffs view + sourceid = auras ON the player; enemy debuffs are filtered by source here;
+      // energy and combo point gains are "resourcechange" events in the summary view.
+      fetch<wcl.IBuffData>('buffs', { sourceid: id }),
+      fetch<wcl.IDebuffData>('debuffs', { hostility: 1 }),
+      fetch<wcl.IEnergizeData>('summary', { sourceid: id, filter: 'type = "resourcechange"' }),
       fetch<wcl.IDeathData>('deaths', { hostility: 1 }),
     ]).pipe(
       map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths]) => {
@@ -265,9 +268,9 @@ export class LogsService {
           combatant,
           casts: casts.events,
           damage: damage.events,
-          buffs: buffs.events,
-          enemyDebuffs: enemyDebuffs.events,
-          energize: energize.events.filter((e) => e.type === 'energize'),
+          buffs: buffs.events.filter((e) => e.targetID === id),
+          enemyDebuffs: enemyDebuffs.events.filter((e) => e.sourceID === id),
+          energize: energize.events.filter((e) => (e.type === 'resourcechange' || e.type === 'energize') && e.targetID === id),
           deaths: deaths.events.reduce((lookup, death) => {
             lookup[`${death.targetID}:${death.targetInstance}`] = death.timestamp;
             return lookup;
