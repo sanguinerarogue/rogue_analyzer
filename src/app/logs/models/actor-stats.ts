@@ -1,27 +1,22 @@
 import { ICombatantData } from 'src/app/logs/interfaces';
 
+/** Stats from the combatantinfo event. Forever logs have Agility, Stamina and Crit; no hit or expertise. */
 export class ActorStats {
-  intellect!: number;
-  spirit!: number;
-  stamina!: number;
-  hasteRating!: number;
-  critRating!: number;
-  hitRating!: number;
+  agility?: number;
+  strength?: number;
+  stamina?: number;
+  attackPower?: number;
+  critRating?: number;
+  hitRating?: number;
 
   constructor(event?: ICombatantData) {
     if (event) {
-      this.intellect = event.intellect;
-      this.spirit = event.spirit;
+      this.agility = event.agility;
+      this.strength = event.strength;
       this.stamina = event.stamina;
-      this.hasteRating = event.hasteSpell;
-      this.critRating = event.critSpell;
-      this.hitRating = event.hitSpell;
+      this.attackPower = event.attackPower;
+      this.critRating = event.critMelee;
+      this.hitRating = event.hitMelee;
     }
-  }
-
-  public static inferred(hasteRating: number) {
-    const stats = new ActorStats();
-    stats.hasteRating = hasteRating;
-    return stats;
   }
 }

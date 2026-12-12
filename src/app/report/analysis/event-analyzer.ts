@@ -1,15 +1,11 @@
-import { ActorStats } from 'src/app/logs/models/actor-stats';
 import { Buff, BuffTrigger, IBuffDetails, IBuffEvent } from 'src/app/logs/models/buff-data';
-import { Report } from 'src/app/report/models/report';
 import { CastDetails } from 'src/app/report/models/cast-details';
-import { DamageType, ISpellData, Spell } from 'src/app/logs/models/spell-data';
+import { DamageType, GCD_SECONDS, ISpellData, Spell } from 'src/app/logs/models/spell-data';
 import { DamageInstance } from 'src/app/report/models/damage-instance';
-import { HasteUtils, IHasteStats } from 'src/app/report/models/haste';
-import { HitType } from 'src/app/logs/models/hit-type.enum';
+import { isFailedHit } from 'src/app/logs/models/hit-type.enum';
 import { IBuffData, ICastData, IDamageData, IEventData } from 'src/app/logs/interfaces';
 import { IDeathLookup } from 'src/app/logs/logs.service';
-import { LogSummary } from 'src/app/logs/models/log-summary';
-import { mapSpellId, SpellId } from 'src/app/logs/models/spell-id.enum';
+import { mapSpellId } from 'src/app/logs/models/spell-id.enum';
 import { matchTarget } from 'src/app/report/analysis/utils';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 
@@ -17,11 +13,8 @@ export class EventAnalyzer {
   public static EVENT_LEEWAY = 100; // in milliseconds. Allow damage to occur just slightly later than "should" be
                                     // possible given strict debuff times. Blah blah server doesn't keep time exactly.
 
-  private static MIN_INFER_HASTE_EVENTS = 8; // require a minimum of MB/VT casts to infer missing haste value
-
   private analysis: PlayerAnalysis;
 
-  private baseStats!: ActorStats;
   private buffData!: IBuffData[];
   private castData!: ICastData[];
   private damageData!: IDamageData[];
@@ -34,7 +27,6 @@ export class EventAnalyzer {
 
   constructor(analysis: PlayerAnalysis) {
     this.analysis = analysis;
-    this.baseStats = Object.assign({}, analysis.actorInfo.stats) as ActorStats;
 
     // initialize event data
     this.buffData = analysis.events.buffs;
@@ -47,25 +39,15 @@ export class EventAnalyzer {
 
     // Merge buff and cast data into a single array to process
     this.events = this.mergeEvents();
-
-    // if haste info is missing from combatant info, and not specified in settings, then try to infer it...
-    if (typeof this.baseStats?.hasteRating === 'undefined') {
-      this.inferBaseHaste();
-    }
   }
 
   /**
    * Compile WCL events into Casts suitable for analysis
-   * @param {LogSummary} log
-   * @param {ICastData[]} castData
-   * @param {IDamageData[]} damageData
-   * @returns {Report}
    */
   public createCasts(): CastDetails[] {
     let event: IEventData,
       currentCast: ICastData,
       castBuffs: IBuffEvent[] = [],
-      activeStats: IHasteStats|null = null,
       startingCast: ICastData|null = null;
 
     const casts: CastDetails[] = [];
@@ -77,7 +59,7 @@ export class EventAnalyzer {
         case 'applybuff':
         case 'applybuffstack':
         case 'applydebuff':
-          this.applyBuff(event as IBuffData, Buff.get(event, this.analysis.settings));
+          this.applyBuff(event as IBuffData, Buff.get(event));
           continue;
 
         case 'removebuff':
@@ -88,7 +70,6 @@ export class EventAnalyzer {
 
         case 'begincast':
           startingCast = event as ICastData;
-          activeStats = HasteUtils.calc(this.baseStats, this.buffs);
           castBuffs = this.buffs.slice();
           continue;
 
@@ -100,30 +81,21 @@ export class EventAnalyzer {
       // after fall-through we are processing only a cast and no other event type
       currentCast = event as ICastData;
       const castId = mapSpellId(currentCast.ability.guid);
-      const baseSpellData = Spell.dataBySpellId[castId];
 
       // if the completed cast isn't the one we started, remove starting info
       // note that starting cast events don't have the target info but we shouldn't need to match it
       // because if we switch targets we'll have a new begincast event anyway
       if (startingCast && currentCast.ability.guid !== startingCast.ability.guid) {
         startingCast = null;
-        activeStats = null;
         castBuffs = [];
       }
 
-      // Evaluate stats for cast
-      // - For direct spells with a cast time, we care about haste at cast start
-      // - But for hasted dots, it's status at cast completion that determine tick intervals,
-      //   even though stats at cast start determined the cast time
-      //
-      // We care more about the tick intervals than the cast time, so for this case
-      // we should track the stats at cast end
-      if (!activeStats || baseSpellData.dotHaste) {
-        activeStats = HasteUtils.calc(this.baseStats, this.buffs);
+      // buffs active when the cast completed (or started, for the rare spell with a cast time)
+      if (!startingCast) {
         castBuffs = this.buffs.slice();
       }
 
-      const spellData = Spell.get(castId, this.analysis, activeStats.totalHaste - 1);
+      const spellData = Spell.get(castId);
       const details = new CastDetails({
         castId,
         spellId: spellData.mainId,
@@ -136,20 +108,12 @@ export class EventAnalyzer {
         castStart: startingCast?.timestamp || currentCast.timestamp,
         castEnd: currentCast.timestamp,
         buffs: castBuffs.map((b) => b.data),
-        spellPower: currentCast.spellPower ?? 0,
-        haste: activeStats!.totalHaste - 1,
-        gcd: spellData.gcd ? activeStats!.gcd : 0
+        attackPower: currentCast.attackPower ?? 0,
+        gcd: spellData.gcd ? GCD_SECONDS : 0
       });
       casts.push(details);
 
-      // special case -- ShadowFiend!
-      // there's probably a way to generalize this but I'm not sure it's even worth it
-      // unless I were to want to re-use this code for non-shadow-priest analysis
-      if (details.spellId === SpellId.SHADOW_FIEND) {
-        this.setShadowfiendDamage(details);
-      }
-
-      else if (spellData.damageType !== DamageType.NONE) {
+      if (spellData.damageType !== DamageType.NONE) {
         if (spellData.damageType === DamageType.DIRECT) {
           this.setDamage(details, spellData);
         } else {
@@ -160,84 +124,10 @@ export class EventAnalyzer {
         }
       }
 
-      startingCast = activeStats = null;
+      startingCast = null;
     }
 
     return casts;
-  }
-
-  // strategy -- infer a gear haste rating by evaluating all MB/VT casts with buffs accounted for
-  // Need to average across casts to smooth out the effects of variance in server processing time
-  // This isn't perfectly accurate, but it should be very close
-  // (and this strategy is a fallback for when logs are missing data)
-  private inferBaseHaste() {
-    let startingCast: ICastData|undefined,
-      cast: ICastData,
-      spellData: ISpellData,
-      event: IEventData,
-      stats = HasteUtils.calc(this.baseStats, this.buffs);
-
-    let hasteCount = 0, castCount = 0, totalHaste = 0;
-
-    this.buffs = [];
-    for (let i = 0; i < this.events.length; i++) {
-      event = this.events[i];
-
-      switch (event.type) {
-        case 'applybuff':
-        case 'applybuffstack':
-          this.applyBuff(event as IBuffData, Buff.get(event, this.analysis.settings));
-          continue;
-
-        case 'removebuff':
-        case 'removebuffstack':
-          this.removeBuff(event as IBuffData);
-          continue;
-
-        case 'refreshbuff':
-        case 'refreshdebuff':
-          continue;
-
-        case 'begincast':
-          startingCast = event as ICastData;
-          stats = HasteUtils.calc(this.baseStats, this.buffs);
-          continue;
-
-        case 'cast':
-          cast = event as ICastData;
-          spellData = Spell.baseData(mapSpellId(event.ability.guid));
-          if ((cast.ability.guid === SpellId.VAMPIRIC_TOUCH || cast.ability.guid === SpellId.MIND_BLAST) &&
-            cast.ability.guid === startingCast?.ability?.guid) {
-
-            const castTime = (cast.timestamp - startingCast.timestamp)/1000,
-              baseCastTime = spellData.baseCastTime / stats.totalHaste;
-
-            if (castTime <= baseCastTime) {
-              const inferredRating = HasteUtils.inferRating(stats.totalHaste, spellData.baseCastTime, castTime);
-
-              if (inferredRating > 0) {
-                totalHaste += inferredRating;
-                hasteCount++;
-              }
-            }
-
-            castCount++;
-          }
-      }
-    }
-
-    const hastedPercent = hasteCount/castCount,
-      estimate = totalHaste / castCount;
-
-    // In order to actually estimate this somewhat reasonably, we want
-    // 1. A minimum number of casts evaluated
-    // 2. of which at least 2/3 had evidence of "extra" unaccounted for haste.
-    // 3. with an estimate of at least 8 haste rating, since no item has less haste than that at 70
-    if (castCount > EventAnalyzer.MIN_INFER_HASTE_EVENTS && hastedPercent > 0.66 && estimate >= 8) {
-      this.baseStats = ActorStats.inferred(estimate);
-    }
-
-    this.buffs = [];
   }
 
   // merge buff events into cast data in order, so we can just loop over the combined set to process
@@ -293,7 +183,7 @@ export class EventAnalyzer {
 
   // should buff be applied before this cast?
   private buffHasPriority(buff: IBuffData, nextCast: ICastData, lastCast?: ICastData) {
-    const data = Buff.data[buff.ability.guid];
+    const data = Buff.lookup(buff.ability.guid);
     switch (data?.trigger) {
       case BuffTrigger.CAST_END:
         // if this buff didn't happen at the same time as the next cast, then it only applies if the buff was first
@@ -352,30 +242,9 @@ export class EventAnalyzer {
 
         case 'removebuffstack':
           this.buffs[index].event = event;
-          this.buffs[index].data = Buff.get(event, this.analysis.settings);
+          this.buffs[index].data = Buff.get(event);
       }
     }
-  }
-
-  private setShadowfiendDamage(cast: CastDetails) {
-    const damageEvents = this.damageBySpell[SpellId.MELEE];
-    const maxDamageTimestamp =
-      cast.castEnd + (Spell.data[SpellId.SHADOW_FIEND].maxDuration * (1000 + EventAnalyzer.EVENT_LEEWAY));
-
-    let nextDamage = damageEvents[0];
-    let i = 0, instances: DamageInstance[] = [];
-
-    while (nextDamage && nextDamage.timestamp <= maxDamageTimestamp) {
-      const actor = this.analysis.getActor(cast.sourceId);
-      if (actor && !nextDamage.read && nextDamage.sourceID === actor.shadowFiendId) {
-        instances.push(new DamageInstance(nextDamage));
-        nextDamage.read = true;
-      }
-
-      nextDamage = damageEvents[++i];
-    }
-
-    cast.setInstances(instances);
   }
 
   private setDamage(cast: CastDetails, spellData: ISpellData) {
@@ -393,9 +262,7 @@ export class EventAnalyzer {
   }
 
   private setMultiInstanceDamage(cast: CastDetails) {
-    // get spellData without haste adjustments. Adjusting for haste tends to miss some ticks because the clock
-    // is fiddly
-    const spellData = Spell.get(cast.spellId, this.analysis);
+    const spellData = Spell.get(cast.spellId);
     let i = 0;
     let instances: DamageInstance[] = [];
     let instancesById: {[id: number]: number} = {};
@@ -439,23 +306,19 @@ export class EventAnalyzer {
 
     while (nextDamage && (!spellData.maxDamageInstances || count < spellData.maxDamageInstances)) {
       if (this.matchDamage(cast, spellData, nextDamage, maxDamageTimestamp)) {
-        // This is a little complicated because of differences between channeled, dot, and AoE damage
-        // Each individual damage instance for AoE can resist individually, so we just count them all without condition
+        // Each individual damage instance for AoE can miss individually, so we just count them all without condition
         //
-        // But for a channel or dot, a full resist can only happen on the first instance, and means the cast resisted
-        // We want to keep the damage instance for the full resist in that case, but only if it's the first instance.
-        // Otherwise we can encounter a full resist in a string of dot damage instances and it just means some
-        // *future* cast resisted, and we should ignore it for the cast currently processing.
-
-        // Additionally, now this has to deal with mobs being immune to the DoT portion of DP but not the
-        // direct damage part of Improved DP
+        // But for a dot, a full miss can only happen on the first instance, and means the cast failed
+        // We want to keep the damage instance for the failure in that case, but only if it's the first instance.
+        // Otherwise we can encounter a failure in a string of dot damage instances and it just means some
+        // *future* cast failed, and we should ignore it for the cast currently processing.
         const damageId = mapSpellId(nextDamage.ability.guid);
 
         const maxForDamageId = spellData.maxInstancesPerDamageId ?
           spellData.maxInstancesPerDamageId[damageId] :
           spellData.maxDamageInstances;
         const countForDamageId = instancesById[damageId] || 0;
-        const failed = this.failed(cast.spellId, nextDamage, countForDamageId);
+        const failed = this.failed(nextDamage);
 
         if ((!maxForDamageId || countForDamageId < maxForDamageId) &&
           (spellData.damageType === DamageType.AOE || countForDamageId === 0 || !failed)) {
@@ -477,12 +340,12 @@ export class EventAnalyzer {
     cast.setInstances(instances);
   }
 
-  // if a channeled spell or DoT didn't get all ticks,
+  // if a DoT didn't get all ticks,
   // check to see if it was truncated by the target's death
   private setTruncationByDeath(cast: CastDetails, spellData: ISpellData) {
     const key = `${cast.targetId}:${cast.targetInstance}`;
     const targetDeathTimestamp = this.deaths[key] || this.analysis.encounter.end;
-    const checkTruncation = [DamageType.CHANNEL, DamageType.DOT].includes(spellData.damageType);
+    const checkTruncation = spellData.damageType === DamageType.DOT;
 
     if (checkTruncation && cast.hits < spellData.maxTicks && targetDeathTimestamp) {
       const lastTick = cast.lastDamageTimestamp || cast.castEnd;
@@ -508,7 +371,7 @@ export class EventAnalyzer {
 
     // check for resist/immune
     const failed = events.find((e) =>
-      this.failed(cast.spellId, e) && matchTarget(this.analysis, next, spellData, e) &&
+      this.failed(e) && matchTarget(this.analysis, next, spellData, e) &&
         e.timestamp > next.timestamp - 50 && e.timestamp < next.timestamp + 50
     );
     if (failed) {
@@ -518,23 +381,9 @@ export class EventAnalyzer {
     return true;
   }
 
-  private failed(spellId: SpellId, event: IDamageData, count?: number) {
-    // resists always failed.
-    if (event.hitType === HitType.RESIST) {
-      return true;
-    }
-
-    // ye old hack fix for DP
-    // TODO: Find a better solution for this.
-    if (spellId === SpellId.DEVOURING_PLAGUE &&
-      event.ability.guid !== SpellId.IMPROVED_DEVOURING_PLAGUE &&
-      count !== undefined &&
-      count < 2 &&
-      event.hitType === HitType.IMMUNE) {
-      return true;
-    }
-
-    return false;
+  private failed(event: IDamageData) {
+    // misses, dodges, parries and resists all mean the cast did nothing.
+    return isFailedHit(event.hitType);
   }
 
   private matchDamage(cast: CastDetails,

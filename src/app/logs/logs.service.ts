@@ -8,12 +8,10 @@ import { Buff } from 'src/app/logs/models/buff-data';
 import { CombatantInfo } from 'src/app/logs/models/combatant-info';
 import { EncounterSummary } from 'src/app/logs/models/encounter-summary';
 import { LogSummary } from 'src/app/logs/models/log-summary';
-import { PSEUDO_SPELL_BASE } from 'src/app/logs/models/spell-id.enum';
 import { Spell } from 'src/app/logs/models/spell-data';
-import { ICombatantData, IDebuffData } from 'src/app/logs/interfaces';
+import { ICombatantData } from 'src/app/logs/interfaces';
 import { IFightData } from 'src/app/logs/models/fight-data';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
-import { SettingsService } from 'src/app/settings.service';
 
 import * as wcl from 'src/app/logs/interfaces';
 
@@ -21,38 +19,13 @@ import * as wcl from 'src/app/logs/interfaces';
 export class LogsService {
   private static API_KEY = 'e4352951d03e9da9a1f6d89de81e130a';
   private static API_URL = 'https://forever.warcraftlogs.com/v1';
-  private static MAX_EVENT_REQUESTS = 10;
   private static MAX_FIGHT_DATA_REQUESTS = 30;
 
-  public static TRACKED_CASTS = Object.keys(Spell.dataBySpellId)
-    .map((k) => parseInt(k))
-    .filter((spellId) => spellId < PSEUDO_SPELL_BASE);
-
-  public static TRACKED_DAMAGE = Object.values(Spell.data)
-    .flatMap((spell) =>
-      Object
-        .keys(spell.rankIds)
-        .map((id) => parseInt(id))
-        .concat(spell.mainId, spell.damageIds)
-    )
-    .filter((spellId) => spellId < PSEUDO_SPELL_BASE);
-
-  public static TRACKED_BUFFS = Object.keys(Buff.data)
-    .map((k) => parseInt(k))
-    .filter((auraId) => !Buff.isDebuff(auraId));
-
-  public static TRACKED_DEBUFFS = Object.keys(Buff.data)
-    .map((k) => parseInt(k))
-    .filter((auraId) => Buff.isDebuff(auraId));
-
-
   private summaryCache: { [id: string]: LogSummary} = {};
-  private eventCache: { [id: string]: IEncounterEvents} = {};
-  private bossDebuffCache: { [id: string]: any} = {};
   private playerCache: { [id: string]: any} = {};
   private fightDataCache: { [id: string]: IFightData } = {};
 
-  constructor(private http: HttpClient, private settingsSvc: SettingsService) {}
+  constructor(private http: HttpClient) {}
 
   /**
    * Fetch all data to create an analysis for a given player in a given encounter, in a given log
@@ -63,21 +36,34 @@ export class LogsService {
    */
   createAnalysis(logId: string, playerId: string, encounterId: number) {
     let log: LogSummary;
-    let actorInfo: CombatantInfo;
 
     return this.getSummary(logId).pipe(
       switchMap((summary: LogSummary) => {
         log = summary;
-        return this.getPlayerInfo(log, log.getActorByRouteId(playerId) as Actor, encounterId);
+        const actor = log.getActorByRouteId(playerId);
+        if (!actor) {
+          return throwError(() => `Player ${playerId} not found in report ${logId}`);
+        }
+        return this.getFightData(log, actor, encounterId);
       }),
-      switchMap((combatant: CombatantInfo) => {
-        actorInfo = combatant;
-        return this.getEvents(log, log.getActorByRouteId(playerId) as Actor, encounterId);
-      }),
-      switchMap((events: IEncounterEvents) => {
-        return of(new PlayerAnalysis(log, encounterId, playerId, actorInfo, this.settingsSvc.get(playerId), events));
-      })
+      map((data: IFightData) =>
+        new PlayerAnalysis(log, encounterId, playerId, new CombatantInfo(data.combatant), LogsService.encounterEvents(data)))
     );
+  }
+
+  /**
+   * Narrow the fight data down to what the analysis tracks: casts of spells in the Rogue spell
+   * table, and auras in the buff table (buffs on the player, debuffs the player put on enemies).
+   */
+  static encounterEvents(data: IFightData): IEncounterEvents {
+    return {
+      casts: data.casts.filter((e) =>
+        (e.type === 'cast' || e.type === 'begincast') && Spell.dataBySpellId.hasOwnProperty(e.ability.guid)),
+      damage: data.damage.filter((e) => e.type === 'damage'),
+      buffs: data.buffs.filter((e) => Buff.isTracked(e.ability.guid) && !Buff.isDebuff(e.ability.guid)),
+      debuffs: data.enemyDebuffs.filter((e) => Buff.isTracked(e.ability.guid)),
+      deaths: data.deaths
+    };
   }
 
   /**
@@ -124,8 +110,7 @@ export class LogsService {
   }
 
   /**
-   * Fetch summary table information for a player in an encounter
-   * Mostly for getting haste info
+   * Fetch the combatantinfo event (talents, gear, stats) for a player in an encounter
    * @param log
    * @param player
    * @param encounterId
@@ -156,73 +141,6 @@ export class LogsService {
         return throwError(`Error fetching player info: ${response.error.error}`);
       })
     );
-  }
-
-  getEnemyDebuffs(log: LogSummary, encounterId: number): Observable<IDebuffData[]> {
-    const cacheId = `${log.id}:${encounterId}`;
-    if (this.bossDebuffCache.hasOwnProperty(cacheId)) {
-      return of(this.bossDebuffCache[cacheId]);
-    }
-
-    const url = this.apiUrl(`report/events/debuffs/${log.id}`);
-    const encounter = log.getEncounter(encounterId) as EncounterSummary;
-    const params = this.makeParams(encounter, { hostility: 1 });
-
-    return this.http.get<{ events: IDebuffData[] }>(url, { params }).pipe(
-      map((response) => response.events),
-      catchError((response: HttpErrorResponse) => {
-        return throwError(`Error fetching boss debuffs: ${response.error.error}`);
-      })
-    )
-  }
-
-  /**
-   * Get combat events for a given player in a given encounter
-   * @param log
-   * @param playerName
-   * @param encounterId
-   */
-  getEvents(log: LogSummary, actor: Actor, encounterId: number): Observable<IEncounterEvents> {
-    const encounter = log.getEncounter(encounterId) as EncounterSummary;
-    const cacheId = `${log.id}:${encounterId}:${actor.id}`;
-
-    if (this.eventCache.hasOwnProperty(cacheId)) {
-      return of(this.eventCache[cacheId]);
-    }
-    const castParams = this.makeParams(encounter, {
-      filter: `(source.name="${actor.name}" AND ability.id IN (${LogsService.TRACKED_CASTS.join(',')})) OR source.name="Shadowfiend"`
-    });
-    const damageParams = this.makeParams(encounter, {
-      filter: `(source.name="${actor.name}" AND ability.id IN (${LogsService.TRACKED_DAMAGE.join(',')})) OR source.name="Shadowfiend"`
-    });
-
-    return combineLatest(
-      [
-        this.requestEvents<wcl.ICastData>(log.id,'casts', castParams),
-        this.requestEvents<wcl.IDamageData>(log.id,'damage-done', damageParams),
-        this.requestEvents<wcl.IDeathData>(log.id, 'deaths', this.makeParams(encounter, {
-          hostility: 1
-        })),
-        this.requestEvents<wcl.IBuffData>(log.id, 'buffs', this.makeParams(encounter, {
-          filter: `target.name="${actor.name}" AND ability.id IN (${LogsService.TRACKED_BUFFS.join(',')})`
-        })),
-        this.requestEvents<wcl.IBuffData>(log.id, 'debuffs', this.makeParams(encounter, {
-          filter: `target.name="${actor.name}" AND ability.id IN (${LogsService.TRACKED_DEBUFFS.join(',')}) AND type IN ("applydebuff", "removedebuff")`
-        })),
-      ])
-      .pipe(
-        map(([casts, damage, deaths, buffs, debuffs]) => {
-          const deathLookup = deaths.reduce((lookup, death) => {
-            const key = `${death.targetID}:${death.targetInstance}`;
-            lookup[key] = death.timestamp;
-            return lookup;
-          }, {} as IDeathLookup);
-
-          const data: IEncounterEvents = { buffs, debuffs, casts, damage, deaths: deathLookup };
-          this.eventCache[cacheId] = data;
-          return data;
-        }),
-      );
   }
 
   /**
@@ -304,41 +222,6 @@ export class LogsService {
   }
 
   /**
-   * Recursively fetch event data while more exists, up to MAX_EVENT_REQUESTS
-   * @param {string} Log ID
-   * @param {string} type event type to fetch
-   * @param {any} query params
-   * @param {IEventData[]} events array to append fetch events to (for recursion)
-   * @param {number} depth Max recursion depth
-   * @private
-   */
-  private requestEvents<T extends wcl.IEventData>(
-    id: string,
-    type: string,
-    params: any,
-    events: T[] = [],
-    depth = 1): Observable<T[]>
-  {
-    const url = `${LogsService.API_URL}/report/events/${type}/${id}`;
-
-    return this.http.get<wcl.IEventsResponse>(url, { params }).pipe(
-      delay(50),
-      switchMap((response) => {
-        const newEvents = events.concat(response.events as T[]);
-
-        if (response.nextPageTimestamp && response.nextPageTimestamp <= params.end && depth < LogsService.MAX_EVENT_REQUESTS) {
-          const newParams = Object.assign({}, params)
-          newParams.start = response.nextPageTimestamp;
-
-          return this.requestEvents(id, type, newParams, newEvents, depth + 1);
-        } else {
-          return of(newEvents);
-        }
-      })
-    );
-  }
-
-  /**
    * Fetch every page of an event view, up to MAX_FIGHT_DATA_REQUESTS pages.
    * `truncated` is true if pages were left unfetched.
    */
@@ -373,8 +256,10 @@ export interface IDeathLookup {
 }
 
 export interface IEncounterEvents {
+  /** Tracked buffs on the player */
   buffs: wcl.IBuffData[];
-  debuffs: wcl.IBuffData[];
+  /** Tracked debuffs the player put on enemies */
+  debuffs: wcl.IDebuffData[];
   casts: wcl.ICastData[];
   damage: wcl.IDamageData[];
   deaths: IDeathLookup;

@@ -1,62 +1,40 @@
+/**
+ * Auras tracked on the Rogue and on enemies. Rogue ids come from the WoWSims Forever spell data
+ * (rogue-spell-data.generated.ts); ids marked "log" were seen on the Elder Tangleclaw test log.
+ * Ranked auras list every rank in buff-data.ts (AURA_RANKS).
+ */
 export enum AuraId {
-  // Player Buffs
-  ARGENT_VALOR = 59657,
-  BERSERKING = 26297,
-  BLACK_MAGIC = 59626,
-  BLESSING_OF_KINGS = 25898,
-  BLOODLUST = 2825,
-  BREATH_HASTE = 45856,
-  DARK_IRON_PIPE = 51953,
-  DESTRUCTION = 28508,
-  DEVIOUS_MIND = 64907,
-  DRUMS_OF_BATTLE = 35476,
-  DYING_CURSE = 60494,
-  EMBRACE_SPIDER = 60492,
-  GIFT_OF_THE_WILD = 48470,
-  GREATER_DRUMS_OF_BATTLE = 351355,
-  FEL_INFUSION = 40396,
-  FLAME_OF_THE_HEAVENS = 64713,
-  FOCUS = 18803,
-  FORGE_EMBER = 60479,
-  HASTE = 28507,
-  HEROIC_PRESENCE = 28878,
-  HEROISM = 32182,
-  HYPERSPEED_ACCELERATION = 54758,
-  ICON_CRESCENT = 35163,
-  INNER_FOCUS = 14751,
-  LEADER_OF_THE_PACK = 24932,
-  LIGHTWEAVE = 55637,
-  LIMITLESS_POWER = 45044,
-  LIVING_FLAME = 398475,
-  MOJO_MADNESS = 43712,
-  MOONKIN_AURA = 24907,
-  PANDORAS_PLEA = 64741,
-  POWER_INFUSION = 10060,
-  QUAGS_EYE = 33370,
-  RETRIBUTION_AURA = 54043,
-  SCALE_OF_FATES = 64707,
-  SHADOWY_INSIGHT = 61792,
-  SPEED_POTION = 53908,
-  SUNDIAL = 60064,
-  TOME_ARCANE_PHENOMENA = 60471,
-  TWILIGHT_SERPENT = 56184,
-  WAR_PRISONER = 60480,
-  WILD_MAGIC = 53909,
-  WRATH_OF_AIR = 3738,
-  DEMONIC_PACT = 48090,
-  ABYSSAL_RUNE = 67669,
-  SHARD_CRYSTAL_HEART = 67683,
-  DRAGON_SOUL = 60486,
-  VOLATILE_POWER = 67735,
-  VOLATILE_POWER_HEROIC = 67743,
+  // --- Buffs on the Rogue ---
+  ADRENALINE_RUSH = 13750,   // log
+  BLADE_FLURRY = 13877,      // log
+  BOOT_KNIFE = 1329285,      // Boot Knife talent: combo points held for the next Shank
+  COLD_BLOOD = 14177,        // log
+  EVASION = 5277,
+  GHOSTLY_STRIKE = 1329326,  // Forever's Ghostly Strike buff
+  POISED = 1328826,          // log (Composure talent)
+  REMORSELESS_ATTACKS = 14143,
+  SLICE_AND_DICE = 6774,     // log
+  SPRINT = 11305,            // log
+  STEALTH = 1787,            // log
+  VANISH = 11329,            // rank 2 buff (rank 1: 11327)
+  VENOM = 1310703,           // Venom talent buff from Shank
 
-  // Enemy debuffs
-  EARTH_AND_MOON = 60433,
-  EBON_PLAGUE = 51735,
-  JUDGEMENT_OF_WISDOM = 20186,
-  RUNE_OF_POWER = 64320,
-  SHADOW_MASTERY = 17800,
-  SHADOW_CRASH = 63277,
-  SLAG_IMBUED = 62836,
-  STARLIGHT = 62807
+  // Racials and consumables
+  BERSERKING = 26297,
+  BLOOD_FURY = 20572,
+  HOLY_STRENGTH = 20007,     // log (Crusader)
+
+  // --- Debuffs the Rogue puts on enemies ---
+  DEADLY_POISON = 25349,     // log has rank IV (11354)
+  DEATH_MARK = 1325758,
+  EXPOSE_ARMOR = 11198,
+  GARROTE = 11290,
+  HEMORRHAGE = 16511,
+  OCCULT_POISON = 1214170,
+  RUPTURE = 11275,
+  WOUND_POISON = 13224,
+
+  // Other armor debuffs that replace Expose Armor
+  SUNDER_ARMOR = 11597,      // log
+  FAERIE_FIRE = 9907,        // log
 }

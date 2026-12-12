@@ -2,8 +2,6 @@ import { Routes } from "@angular/router";
 import {HomeComponent} from "./home.component";
 import {ReportWrapperComponent} from "./report/report-wrapper.component";
 import {ReportDetailsComponent} from "./report/components/report-details.component";
-import {SettingsComponent} from "./report/components/settings.component";
-import {ExportComponent} from "./report/components/export.component";
 import {DataCheckComponent} from "./check/data-check.component";
 
 export const routes: Routes = [
@@ -20,14 +18,6 @@ export const routes: Routes = [
       {
         path: ':player/:encounterId',
         component: ReportDetailsComponent
-      },
-      {
-        path: ':player/:encounterId/settings',
-        component: SettingsComponent
-      },
-      {
-        path: ':player/:encounterId/export',
-        component: ExportComponent
       }
     ]
   }

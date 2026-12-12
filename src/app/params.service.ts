@@ -2,14 +2,13 @@ import { Injectable } from '@angular/core';
 import { Location } from '@angular/common';
 import { Params } from '@angular/router';
 import { HttpParams } from '@angular/common/http';
-import { Tab } from 'src/app/report/components/tabs';
 
 @Injectable({ providedIn: 'root' })
 export class ParamsService {
   constructor(private location: Location) {}
 
   all() {
-    return this.makeParams(this.currentQuery) as ShadowParams;
+    return this.makeParams(this.currentQuery) as AnalyzerParams;
   }
 
   has(param: ParamType) {
@@ -37,14 +36,7 @@ export class ParamsService {
   }
 
   forNavigation() {
-    const params = this.all();
-
-    // reset MF ticks if we're navigating to a new player/encounter and not actively viewing MF tab
-    if (params.tab !== Tab.Flay.toString()) {
-      delete params.ticks;
-    }
-
-    return params;
+    return this.all();
   }
 
   private get currentPath() {
@@ -77,8 +69,7 @@ export class ParamsService {
 export enum ParamType {
   TAB = 'tab',
   TARGET = 'target',
-  SPELL_ID = 'spellId',
-  TICKS = 'ticks'
+  SPELL_ID = 'spellId'
 }
 
-export type ShadowParams = {[key in ParamType]?: string};
+export type AnalyzerParams = {[key in ParamType]?: string};

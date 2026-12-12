@@ -1,28 +1,36 @@
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
-import { HasteUtils } from 'src/app/report/models/haste';
-import { ISettings } from 'src/app/settings';
-import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
+import { RogueLadderKey, RogueSpellData } from 'src/app/logs/models/rogue-spell-data.generated';
+import { IGeneratedRank } from 'src/app/logs/models/rogue-spell-data.types';
+
+/** Rogue global cooldown in seconds (GCDMs 1000 on every Rogue ability in the WoWSims Forever data). */
+export const GCD_SECONDS = 1;
 
 export enum DamageType {
   NONE,
   DIRECT,
   DOT,
-  CHANNEL,
   AOE
 }
 
+export enum ComboPointRole {
+  NONE,
+  BUILDER,
+  FINISHER
+}
+
 export const SPELL_DEFAULTS: Partial<ISpellData> = {
-  rankIds: [],
+  name: '',
+  rankIds: {},
   damageIds: [],
-  baseCastTime: 0,
   maxDamageInstances: 0,
   maxDuration: 0,
   maxTicks: 0,
   baseTickTime: 0,
   cooldown: 0,
   gcd: true,
-  dotHaste: false,
-  statsByTick: false,
+  energy: 0,
+  comboPoints: 0,
+  role: ComboPointRole.NONE,
   multiTarget: false,
 };
 
@@ -30,32 +38,42 @@ function data(params: Partial<ISpellData> = {}): ISpellData {
   return Object.assign({}, SPELL_DEFAULTS, params) as ISpellData;
 }
 
+/**
+ * Spell data for a Rogue ability, read from the WoWSims Forever ladder of the same name: every rank
+ * id, the max rank's energy cost, cooldown, GCD, duration and combo points. `params` adds what the
+ * game files don't say (how the damage arrives, builder/finisher role) and can override the rest.
+ */
+function fromSim(key: RogueLadderKey, params: Partial<ISpellData> = {}): ISpellData {
+  const ranks: IGeneratedRank[] = RogueSpellData[key].ranks;
+  const max = ranks[ranks.length - 1];
+
+  const rankIds: {[id: number]: number} = {};
+  ranks.slice(0, -1).forEach((r, i) => rankIds[r.id] = i + 1);
+
+  return data(Object.assign({
+    name: max.name.replace(/ [IVX]+$/, ''),
+    simLadder: key,
+    rankIds,
+    maxRank: ranks.length > 1 ? ranks.length : undefined,
+    cooldown: Math.max(max.cooldownMs, max.categoryCooldownMs) / 1000,
+    gcd: max.gcdMs > 0,
+    energy: max.energy,
+    comboPoints: max.comboPoints,
+    role: max.comboPoints > 0 ? ComboPointRole.BUILDER : ComboPointRole.NONE,
+    maxDuration: max.durationMs > 0 ? max.durationMs / 1000 : 0,
+  }, params));
+}
+
 export class Spell {
-  public static baseData(id: SpellId) {
+  public static baseData(id: number) {
     return Spell.dataBySpellId[id];
   }
 
-  public static get(id: SpellId, analysis: PlayerAnalysis, currentHaste?: number): ISpellData {
-    let baseData = Spell.dataBySpellId[id];
-
-    // apply overrides for dynamic data
-    const dynamic = baseData.dynamic ? baseData.dynamic.call(null, baseData, analysis.settings) : {};
-    let data = Object.assign({}, Spell.dataBySpellId[id], dynamic);
-
-    // apply gear bonuses from combatant info
-    if (analysis.actorInfo?.bonuses?.hasOwnProperty(baseData.mainId)) {
-      data = Object.assign(data, analysis.actorInfo!.bonuses[baseData.mainId]);
-    }
-
-    // apply haste adjustments if haste specified.
-    if (currentHaste !== undefined && data.damageType === DamageType.DOT && data.dotHaste) {
-      data.maxDuration = HasteUtils.duration(data, currentHaste);
-    }
-
-    return data;
+  public static get(id: number): ISpellData {
+    return Spell.dataBySpellId[id];
   }
 
-  public static rank(id: SpellId, data: ISpellData) {
+  public static rank(id: number, data: ISpellData) {
     if (id === data.mainId) {
       return data.maxRank;
     }
@@ -72,223 +90,125 @@ export class Spell {
   }
 
   public static data: {[spellId: number]: ISpellData} = {
-    [SpellId.ADAMANTITE_GRENDADE]: data({
-      damageType: DamageType.AOE,
-      baseCastTime: 1,
-      maxDamageInstances: 20,
-      gcd: false
-    }),
-
-    [SpellId.BERSERKING]: data({
-      damageType: DamageType.NONE,
-      gcd: false
-    }),
-
-    [SpellId.DEATH]: data({
-      rankIds: {
-        [32379]: 1,
-        [32996]: 2,
-        [48157]: 3
-      },
-      maxRank: 4,
+    // --- Builders ---
+    [SpellId.AMBUSH]: fromSim('Ambush', { damageType: DamageType.DIRECT, maxDamageInstances: 1 }),
+    [SpellId.BACKSTAB]: fromSim('Backstab', { damageType: DamageType.DIRECT, maxDamageInstances: 1 }),
+    [SpellId.GHOSTLY_STRIKE]: fromSim('GhostlyStrike', {
       damageType: DamageType.DIRECT,
       maxDamageInstances: 1,
-      cooldown: 12
+      maxDuration: 0 // the 7s is the dodge buff, not damage
     }),
-
-    [SpellId.DENSE_DYNAMITE]: data({
-      damageType: DamageType.AOE,
-      baseCastTime: 1,
-      maxDamageInstances: 20,
-      gcd: false
+    [SpellId.HEMORRHAGE]: fromSim('Hemorrhage', {
+      damageType: DamageType.DIRECT,
+      maxDamageInstances: 1,
+      maxDuration: 0 // the 15s is the debuff, not damage
     }),
+    [SpellId.MUTILATE]: fromSim('Mutilate', {
+      damageType: DamageType.DIRECT,
+      // main hand and off hand hits come from the triggered spells
+      damageIds: RogueSpellData.MutilateTriggered.ranks.map((r) => r.id),
+      maxDamageInstances: 2
+    }),
+    [SpellId.RIPOSTE]: fromSim('Riposte', {
+      damageType: DamageType.DIRECT,
+      maxDamageInstances: 1,
+      maxDuration: 0,
+    }),
+    [SpellId.SHANK]: fromSim('Shank', {
+      damageType: DamageType.DIRECT,
+      maxDamageInstances: 1,
+      // Shank's combo points arrive through Boot Knife (talent), not the cast itself
+      role: ComboPointRole.BUILDER
+    }),
+    [SpellId.SINISTER_STRIKE]: fromSim('SinisterStrike', { damageType: DamageType.DIRECT, maxDamageInstances: 1 }),
 
-    [SpellId.DEVOURING_PLAGUE]: data({
-      rankIds: {
-        [19280]: 6,
-        [25467]: 7,
-        [48299]: 8
-      },
-      maxRank: 9,
-      damageIds: [SpellId.IMPROVED_DEVOURING_PLAGUE],
+    // --- Finishers ---
+    [SpellId.DEATH_MARK]: fromSim('DeathMark', {
+      // Stores damage for 6s, then pays it out in one hit at the end.
       damageType: DamageType.DOT,
-      dotHaste: true,
-      maxDamageInstances: 9, // +1 for improved devouring plague
-      maxDuration: 24,
+      role: ComboPointRole.FINISHER,
+      maxDamageInstances: 1,
+      maxTicks: 1,
+      baseTickTime: 6
+    }),
+    [SpellId.EVISCERATE]: fromSim('Eviscerate', {
+      damageType: DamageType.DIRECT,
+      role: ComboPointRole.FINISHER,
+      maxDamageInstances: 1
+    }),
+    [SpellId.EXPOSE_ARMOR]: fromSim('ExposeArmor', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
+    [SpellId.KIDNEY_SHOT]: fromSim('KidneyShot', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
+    [SpellId.RUPTURE]: fromSim('Rupture', {
+      // 8s at 1 combo point, +2s per point; ticks every 2s. Max (5 points) used until combo points are tracked.
+      damageType: DamageType.DOT,
+      role: ComboPointRole.FINISHER,
+      maxDuration: 16,
+      maxDamageInstances: 8,
       maxTicks: 8,
-      baseTickTime: 3,
-      maxInstancesPerDamageId: {
-        [SpellId.IMPROVED_DEVOURING_PLAGUE]: 1,
-        [SpellId.DEVOURING_PLAGUE]: 8
-      }
+      baseTickTime: 2
     }),
+    [SpellId.SLICE_AND_DICE]: fromSim('SliceAndDice', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
 
-    [SpellId.DISPEL_MAGIC]: data({
-      damageType: DamageType.NONE
-    }),
-
-    [SpellId.DISPERSION]: data({
-      damageType: DamageType.NONE,
-      gcd: true
-    }),
-
-    [SpellId.DIVINE_HYMN]: data({
-      damageType: DamageType.NONE,
-      gcd: true
-    }),
-
-    [SpellId.FADE]: data({
-      damageType: DamageType.NONE,
-      maxDuration: 10,
-      cooldown: 30
-    }),
-
-    [SpellId.FEAR_WARD]: data({
-      damageType: DamageType.NONE,
-      maxDuration: 180,
-      cooldown: 180
-    }),
-
-    [SpellId.FEL_IRON_BOMB]: data({
-      damageType: DamageType.AOE,
-      baseCastTime: 1,
-      maxDamageInstances: 20,
-      gcd: false
-    }),
-
-    [SpellId.GOBLIN_SAPPER]: data({
-      damageType: DamageType.AOE,
-      maxDamageInstances: 20,
-      gcd: false
-    }),
-
-    [SpellId.HOLY_NOVA]: data({
-      damageType: DamageType.AOE,
-      rankIds: {
-        [27801]: 6,
-        [25331]: 7,
-        [48077]: 8
-      },
-      maxRank: 9,
-      maxDamageInstances: 20,
-      gcd: true,
-    }),
-
-    [SpellId.HYMN_OF_HOPE]: data({
-      damageType: DamageType.NONE,
-      gcd: true
-    }),
-
-    [SpellId.MASS_DISPEL]: data({
-      damageType: DamageType.NONE
-    }),
-
-    [SpellId.MELEE]: data({
-      damageType: DamageType.DIRECT,
-      gcd: false
-    }),
-
-    [SpellId.MIND_BLAST]: data({
-      rankIds: {
-        [25372]: 10,
-        [25375]: 11,
-        [48126]: 12
-      },
-      maxRank: 13,
-      damageType: DamageType.DIRECT,
-      baseCastTime: 1.5,
-      maxDamageInstances: 1,
-      cooldown: 8,
-      dynamic: (baseData, settings) => ({
-        cooldown: baseData.cooldown - (0.5 * settings.improvedMindBlast)
-      })
-    }),
-
-    [SpellId.MIND_FLAY]: data({
-      rankIds: {
-        [18807]: 6,
-        [25387]: 7,
-        [48155]: 8
-      },
-      maxRank: 9,
-      damageIds: [SpellId.MIND_FLAY_TICK],
-      damageType: DamageType.CHANNEL,
-      maxDamageInstances: 3,
-      maxDuration: 3,
-      maxTicks: 3,
-      baseTickTime: 1,
-      statsByTick: true
-    }),
-
-    [SpellId.MIND_SEAR]: data({
-      rankIds: {
-        [48045]: 1
-      },
-      maxRank: 2,
-      damageIds: [SpellId.MIND_SEAR_TICK],
-      damageType: DamageType.CHANNEL,
-      maxDamageInstances: 0,
-      maxDuration: 5,
-      maxTicks: 5,
-      baseTickTime: 1,
-      multiTarget: true,
-    }),
-
-    [SpellId.PAIN]: data({
-      rankIds: {
-        [25367]: 9,
-        [25368]: 10,
-        [48124]: 11
-      },
-      maxRank: 12,
+    // --- Openers and utility ---
+    [SpellId.BLIND]: fromSim('Blind', { damageType: DamageType.NONE }),
+    [SpellId.CHEAP_SHOT]: fromSim('CheapShot', { damageType: DamageType.NONE }),
+    [SpellId.DISTRACT]: fromSim('Distract', { damageType: DamageType.NONE }),
+    [SpellId.EVASION]: fromSim('Evasion', { damageType: DamageType.NONE }),
+    [SpellId.FEINT]: fromSim('Feint', { damageType: DamageType.NONE }),
+    [SpellId.GARROTE]: fromSim('Garrote', {
       damageType: DamageType.DOT,
-      baseTickTime: 3,
-      dotHaste: false
-    }),
-
-    [SpellId.SHADOW_FIEND]: data({
-      damageType: DamageType.DIRECT,
-      maxDuration: 15,
-      cooldown: 180
-    }),
-
-    [SpellId.SHIELD]: data({
-      rankIds: {
-        [25217]: 11,
-        [25218]: 12,
-        [48065]: 13
-      },
-      maxRank: 14,
-      damageType: DamageType.NONE,
-      maxDuration: 30,
-      cooldown: 4
-    }),
-
-    [SpellId.SUPER_SAPPER]: data({
-      damageType: DamageType.AOE,
-      maxDamageInstances: 20,
-      gcd: false
-    }),
-
-    [SpellId.VAMPIRIC_EMBRACE]: data({
-      damageType: DamageType.NONE
-    }),
-
-    [SpellId.VAMPIRIC_TOUCH]: data({
-      rankIds: {
-        [34916]: 2,
-        [34917]: 3,
-        [48159]: 4
-      },
-      maxRank: 5,
-      damageType: DamageType.DOT,
-      dotHaste: true,
-      baseCastTime: 1.5,
-      maxDamageInstances: 5,
-      maxDuration: 15,
-      maxTicks: 5,
+      maxDamageInstances: 6,
+      maxTicks: 6,
       baseTickTime: 3
-    })
+    }),
+    [SpellId.GOUGE]: fromSim('Gouge', { damageType: DamageType.DIRECT, maxDamageInstances: 1, maxDuration: 0 }),
+    [SpellId.KICK]: fromSim('Kick', { damageType: DamageType.DIRECT, maxDamageInstances: 1, maxDuration: 0 }),
+    [SpellId.REDIRECT]: fromSim('Redirect', { damageType: DamageType.NONE }),
+    [SpellId.SAP]: fromSim('Sap', { damageType: DamageType.NONE }),
+    [SpellId.SPRINT]: fromSim('Sprint', { damageType: DamageType.NONE }),
+    [SpellId.STEALTH]: fromSim('Stealth', { damageType: DamageType.NONE }),
+    [SpellId.VANISH]: fromSim('Vanish', { damageType: DamageType.NONE }),
+
+    // --- Cooldowns ---
+    [SpellId.ADRENALINE_RUSH]: fromSim('AdrenalineRush', { damageType: DamageType.NONE }),
+    [SpellId.BLADE_FLURRY]: fromSim('BladeFlurry', { damageType: DamageType.NONE }),
+    [SpellId.COLD_BLOOD]: fromSim('ColdBlood', { damageType: DamageType.NONE, maxDuration: 0 }),
+    [SpellId.PREMEDITATION]: fromSim('Premeditation', { damageType: DamageType.NONE }),
+    [SpellId.PREPARATION]: fromSim('Preparation', { damageType: DamageType.NONE }),
+
+    // --- Racials and consumables (not in the sim's rogue spell data) ---
+    [SpellId.BERSERKING]: data({
+      name: 'Berserking',
+      rankIds: { [20554]: 1, [26296]: 2 },
+      damageType: DamageType.NONE,
+      cooldown: 180,
+      gcd: false
+    }),
+    [SpellId.BLOOD_FURY]: data({ name: 'Blood Fury', damageType: DamageType.NONE, cooldown: 120, gcd: false }),
+    [SpellId.THISTLE_TEA]: data({ name: 'Thistle Tea', damageType: DamageType.NONE, cooldown: 60, gcd: false }),
+
+    // --- Engineering ---
+    [SpellId.DENSE_DYNAMITE]: data({
+      name: 'Dense Dynamite',
+      damageType: DamageType.AOE,
+      maxDamageInstances: 20,
+      gcd: false,
+      multiTarget: true
+    }),
+    [SpellId.GOBLIN_SAPPER]: data({
+      name: 'Goblin Sapper Charge',
+      damageType: DamageType.AOE,
+      maxDamageInstances: 20,
+      gcd: false,
+      multiTarget: true
+    }),
+    [SpellId.THORIUM_GRENADE]: data({
+      name: 'Thorium Grenade',
+      damageType: DamageType.AOE,
+      maxDamageInstances: 20,
+      gcd: false,
+      multiTarget: true
+    }),
   }
 
   public static dataBySpellId: {[spellId: number]: ISpellData} =
@@ -309,20 +229,25 @@ export class Spell {
 
 export interface ISpellData {
   mainId: number;
+  name: string;
+  /** Key of the WoWSims Forever ladder this came from, if any. */
+  simLadder?: RogueLadderKey;
   damageType: DamageType;
   rankIds: {[id: number]: number };
   maxRank: number|undefined;
-  damageIds: number[]
-  baseCastTime: number;
+  damageIds: number[];
   maxDamageInstances: number;
   maxDuration: number;
   baseTickTime: number;
   maxTicks: number;
+  /** Seconds, the longer of the spell and category cooldown. */
   cooldown: number;
   gcd: boolean;
-  dotHaste: boolean;
-  statsByTick: boolean;
+  /** Energy cost of the max rank. */
+  energy: number;
+  /** Combo points the cast awards by itself. */
+  comboPoints: number;
+  role: ComboPointRole;
   multiTarget: boolean;
   maxInstancesPerDamageId?: {[id: number]: number};
-  dynamic?: (baseData: ISpellData, settings: ISettings) => Partial<ISpellData>
 }

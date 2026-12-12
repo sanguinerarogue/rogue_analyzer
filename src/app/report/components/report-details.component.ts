@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { Location, NgClass } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { NgClass } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { ReactiveFormsModule, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
-import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -19,11 +18,8 @@ import { ITabDefinition, TabDefinitions } from 'src/app/report/components/tabs';
 import { StatHighlights } from 'src/app/report/analysis/stat-highlights';
 import { BaseSummary } from 'src/app/report/summary/base.summary';
 import { IStatField } from 'src/app/report/summary/fields/base.fields';
-import { EventService, IEvent } from 'src/app/event.service';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { CastDetails } from 'src/app/report/models/cast-details';
-import { SettingsService } from 'src/app/settings.service';
-import { SettingsHintComponent } from 'src/app/report/components/settings-hint.component';
 import { CastsComponent } from 'src/app/report/components/casts.component';
 import { SummaryComponent } from 'src/app/report/components/summary.component';
 import { Spell } from 'src/app/logs/models/spell-data';
@@ -46,7 +42,7 @@ import { Spell } from 'src/app/logs/models/spell-data';
   styleUrls: ['./report-details.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ReportDetailsComponent implements OnInit, OnDestroy {
+export class ReportDetailsComponent implements OnInit {
   logId!: string;
   encounterId!: number;
   playerId!: string;
@@ -57,22 +53,14 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
   form!: UntypedFormGroup;
   targets!: { id: number; name: string }[];
   downranked!: IDownrankedSpell[];
-  hitCount = -1;
   loading = true;
   showDownrankWarning = false;
   tabs!: ITab[];
 
-  private snackBarRef!: MatSnackBarRef<SettingsHintComponent>;
-
   constructor(private changeDetectorRef: ChangeDetectorRef,
-              private location: Location,
-              private router: Router,
               private route: ActivatedRoute,
               private logs: LogsService,
-              private eventSvc: EventService,
-              private settingsSvc: SettingsService,
               private params: ParamsService,
-              private snackBar: MatSnackBar,
               private title: Title) {
   }
 
@@ -103,7 +91,6 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
     ).subscribe((analysis: PlayerAnalysis|null) => {
       if (analysis) {
         this.analysis = analysis;
-        this.analysis.refresh(this.settingsSvc.get(this.playerId));
         this.highlight = new StatHighlights(this.analysis);
 
         this.targets = this.analysis.targetIds
@@ -124,12 +111,7 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
 
       this.loading = false;
       this.changeDetectorRef.detectChanges();
-      this.checkHasteError();
     });
-  }
-
-  ngOnDestroy() {
-    this.snackBarRef?.dismiss();
   }
 
   onTabChange(event: { index: number }) {
@@ -148,28 +130,6 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
     this.updateActiveTab();
   }
 
-  onHitCountChange(event: IEvent<number>) {
-    this.hitCount = event.data;
-    this.updateActiveTab();
-
-    if (event.data < 0) {
-      this.params.clear(ParamType.TICKS);
-    } else {
-      this.params.set(ParamType.TICKS, this.hitCount);
-    }
-  }
-
-  openSettings() {
-    this.router.navigate(['settings'], {
-      relativeTo: this.route
-    });
-  }
-
-  closeSnackbar() {
-    this.settingsSvc.dismissHint(this.playerId, this.encounterId);
-    this.snackBarRef?.dismiss();
-  }
-
   get target() {
     return this.form.get('target') as UntypedFormControl;
   }
@@ -177,13 +137,9 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
   private initializeForm() {
     if (this.params.has(ParamType.TAB)) {
       const tab = parseInt(this.params.get(ParamType.TAB));
-      if (tab >= 0 && tab <= 5) {
+      if (tab >= 0 && tab < TabDefinitions.length) {
         this.activeTab = tab;
       }
-    }
-
-    if (this.params.has(ParamType.TICKS)) {
-      this.hitCount = parseInt(this.params.get(ParamType.TICKS));
     }
 
     const target = this.params.has(ParamType.TARGET) ? parseInt(this.params.get(ParamType.TARGET)) : 0;
@@ -203,12 +159,9 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
       return Object.assign({}, definition, {
         summary,
         casts: stats?.casts || [],
-        stats: stats ? summary.report(stats) : [],
-        hitCounts: this.analysis.hitCounts(options)
+        stats: stats ? summary.report(stats) : []
       }) as ITab;
     });
-
-    this.eventSvc.subscribe<number>('hitCount', (e) => this.onHitCountChange(e));
   }
 
   private checkDownranking() {
@@ -245,14 +198,12 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
 
     tab.casts = stats?.casts || [];
     tab.stats = stats ? tab.summary.report(stats) : [];
-    tab.hitCounts = this.analysis.hitCounts(options);
   }
 
   private statOptions(spellId: SpellId): IStatsSearch {
     return {
       spellId,
-      targetId: this.target.value || undefined,
-      hitCount: this.hitCount
+      targetId: this.target.value || undefined
     };
   }
 
@@ -267,43 +218,12 @@ export class ReportDetailsComponent implements OnInit, OnDestroy {
       this.target.setValue(targetId);
     }
   }
-
-  private checkHasteError() {
-    if (this.snackBarRef) {
-      this.snackBarRef.dismiss();
-    }
-
-    const hasteRating = this.analysis?.actorInfo?.stats?.hasteRating;
-    const hasteError = this.analysis?.report?.stats?.avgHasteError || 0;
-    const castCount = this.analysis?.report?.stats?.hasteErrorCastCount || 0;
-
-    // eslint-disable-next-line no-console
-    console.log(`Avg Haste Error: ${Math.round(hasteError * 10000)/100}%; Cast Count: ${castCount}`);
-
-    if (hasteRating === undefined || (castCount > 10 && Math.abs(hasteError) > .03)) {
-      this.openSnackbar(hasteRating === undefined ? undefined : hasteError);
-    }
-  }
-
-  private openSnackbar(hasteError?: number) {
-    if (this.settingsSvc.showHint(this.playerId, this.encounterId)) {
-      this.snackBarRef = this.snackBar.openFromComponent(SettingsHintComponent, {
-        data: {
-          hasteError,
-          close: () => this.closeSnackbar(),
-          openSettings: () => this.openSettings()
-        },
-        panelClass: 'snackbar'
-      });
-    }
-  }
 }
 
 interface ITab extends ITabDefinition {
   summary: BaseSummary;
   stats: IStatField[];
   casts: CastDetails[];
-  hitCounts: number[];
 }
 
 interface IDownrankedSpell {

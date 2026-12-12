@@ -26,13 +26,6 @@
     > div {
       flex: 1 1 100%;
 
-      &.right {
-        text-align: right;
-
-        ::ng-deep.mat-button-toggle {
-          margin-top: 4px;
-        }
-      }
     }
   }
 
@@ -98,10 +91,6 @@
       min-width: 100px;
     }
 
-    &.haste {
-      min-width: 75px;
-    }
-
     .cd-label, .hits-label-abbrev {
       display: none;
     }
@@ -122,14 +111,6 @@
 
     > div {
       padding: 0 0.5em;
-    }
-
-    &.toggle-haste .haste {
-      display: none;
-    }
-
-    &.toggle-power .spellpower {
-      display: none;
     }
   }
 
@@ -176,10 +157,6 @@
 }
 
 @media screen and (max-width: 760px) {
-  .haste-toggle {
-    display: none
-  }
-
   .casts-list {
     margin: 0.25em 0;
 
@@ -195,7 +172,7 @@
     .cast-details > div {
       width: 100%;
 
-      &.spellpower, &.hits {
+      &.attackpower, &.hits {
         display: block;
       }
     }
@@ -248,20 +225,12 @@
         display: none;
       }
 
-      &.downtime, &.power, &.haste, &.hits.failed, span.downtime-label, span.hits-label {
+      &.downtime, &.power, &.hits.failed, span.downtime-label, span.hits-label {
         display: none;
       }
 
       span.hits-label-abbrev, span.cd-label {
         display: inline;
-      }
-    }
-
-    .cast-details {
-      &.toggle-haste, &.toggle-power {
-        .spellpower, .haste {
-          display: block;
-        }
       }
     }
 

@@ -40,7 +40,7 @@
         <mat-tab>
           <ng-template mat-tab-label>
             @if (tab.icon) {
-              <span class="icon spell-{{ tab.icon }}"></span>
+              <span class="icon" [style.background-image]="tab.icon"></span>
             }
             <span [ngClass]="{ 'label': tab.icon }">{{ tab.label }}</span>
           </ng-template>
@@ -49,8 +49,7 @@
             [analysis]="analysis"
             [spellId]="tab.spellId"
             [highlight]="highlight"
-            [casts]="tab.casts"
-            [hitCounts]="tab.hitCounts">
+            [casts]="tab.casts">
           </casts>
         </mat-tab>
       }
