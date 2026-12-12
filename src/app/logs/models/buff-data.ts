@@ -1,7 +1,6 @@
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
 import { IBuffData, IEventData } from 'src/app/logs/interfaces';
-import { Settings } from 'src/app/settings';
-import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
+import { RogueLadderKey, RogueSpellData } from 'src/app/logs/models/rogue-spell-data.generated';
 
 export enum BuffTrigger {
   CAST_END,
@@ -10,300 +9,112 @@ export enum BuffTrigger {
 }
 
 export const BUFF_DEFAULTS: Partial<IBuffDetails> = {
-  haste: 0,
-  hasteRating: 0,
+  rankIds: [],
+  duration: 0,
   stack: 0,
   maxStack: 0,
   trigger: BuffTrigger.EXTERNAL,
-  doesNotStackWith: [],
   summaryIcon: false,
   detailsIcon: true,
-  debuff: false,
-  infer: false
+  debuff: false
 };
 
 function buff(params: Partial<IBuffDetails> = {}) {
   return Object.assign({}, BUFF_DEFAULTS, params) as IBuffDetails;
 }
 
-export class Buff {
-  public static get(data: IEventData, settings: Settings): IBuffDetails {
-    const baseData = Buff.data[data.ability.guid];
-    const dynamic = baseData.dynamic ? baseData.dynamic.call(null, baseData, data, settings) : {};
+/**
+ * Aura data from a WoWSims Forever ladder: the lower ranks' ids, duration and max stacks of the
+ * highest rank. The highest rank must be the AuraId key.
+ */
+function fromSim(key: RogueLadderKey, params: Partial<IBuffDetails> = {}) {
+  const ranks = RogueSpellData[key].ranks;
+  const max = ranks[ranks.length - 1];
 
-    return Object.assign({}, baseData, dynamic, {
+  return buff(Object.assign({
+    rankIds: ranks.slice(0, -1).map((r) => r.id),
+    duration: max.durationMs > 0 ? max.durationMs / 1000 : 0,
+    maxStack: max.maxStacks
+  }, params));
+}
+
+export class Buff {
+  public static get(data: IEventData): IBuffDetails {
+    const baseData = Buff.lookup(data.ability.guid);
+
+    return Object.assign({}, baseData, {
       id: data.ability.guid,
       name: data.ability.name,
+      icon: data.ability.abilityIcon,
       stack: data.stack || (baseData.maxStack > 0 ? 1 : 0)
     });
   }
 
-  public static isDebuff(id: AuraId) {
-    return Buff.data[id]?.debuff;
+  /** Data for an aura by any of its rank ids. */
+  public static lookup(id: number): IBuffDetails {
+    return Buff.dataByAuraId[id];
   }
 
-  public static inferrable(analysis: PlayerAnalysis) {
-    return Object.keys(Buff.data)
-      .map((k) => parseInt(k))
-      .filter((auraId) => {
-        const data = Buff.data[auraId];
-        if (typeof data.infer === "boolean") {
-          return data.infer;
-        } else {
-          return data.infer.call(null, analysis);
-        }
-      })
-      .map((auraId) => {
-        const data = Buff.data[auraId];
-        return Object.assign({ id: auraId }, data);
-      })
-      .sort((a, b) => b.haste - a.haste);
+  public static isTracked(id: number) {
+    return Buff.dataByAuraId.hasOwnProperty(id);
+  }
+
+  public static isDebuff(id: number) {
+    return Buff.dataByAuraId[id]?.debuff;
   }
 
   public static data: IBuffLookup = {
-    [AuraId.ARGENT_VALOR]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.BERSERKING]: buff({
-      haste: 0.2,
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.BLACK_MAGIC]: buff({
-      hasteRating: 250,
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.BLOODLUST]: buff({
-      haste: 0.3,
-      trigger: BuffTrigger.EXTERNAL,
-      doesNotStackWith: [AuraId.POWER_INFUSION],
-      summaryIcon: true
-    }),
-
-    [AuraId.DEMONIC_PACT]: buff({
-      detailsIcon: false
-    }),
-
-    [AuraId.DEVIOUS_MIND]: buff({
+    // --- Buffs on the Rogue ---
+    [AuraId.ADRENALINE_RUSH]: fromSim('AdrenalineRush', { trigger: BuffTrigger.ON_USE, summaryIcon: true }),
+    [AuraId.BLADE_FLURRY]: fromSim('BladeFlurry', { trigger: BuffTrigger.ON_USE, summaryIcon: true }),
+    [AuraId.BOOT_KNIFE]: buff({ duration: 10, trigger: BuffTrigger.CAST_END }),
+    [AuraId.COLD_BLOOD]: fromSim('ColdBlood', { trigger: BuffTrigger.ON_USE, summaryIcon: true, duration: 0 }),
+    [AuraId.EVASION]: fromSim('Evasion', { trigger: BuffTrigger.ON_USE }),
+    [AuraId.GHOSTLY_STRIKE]: fromSim('GhostlyStrikeTriggered', { trigger: BuffTrigger.CAST_END }),
+    [AuraId.POISED]: buff({ trigger: BuffTrigger.CAST_END }),
+    [AuraId.REMORSELESS_ATTACKS]: fromSim('RemorselessAttacksTriggered', { trigger: BuffTrigger.CAST_END }),
+    [AuraId.SLICE_AND_DICE]: fromSim('SliceAndDice', {
       trigger: BuffTrigger.CAST_END,
       summaryIcon: true,
-      hasteRating: 240
+      duration: 0 // depends on combo points spent
     }),
+    [AuraId.SPRINT]: fromSim('Sprint', { trigger: BuffTrigger.ON_USE }),
+    [AuraId.STEALTH]: fromSim('Stealth', { trigger: BuffTrigger.ON_USE }),
+    [AuraId.VANISH]: buff({ rankIds: [11327], duration: 10, trigger: BuffTrigger.ON_USE }),
+    [AuraId.VENOM]: fromSim('VenomTriggered', { trigger: BuffTrigger.CAST_END, summaryIcon: true }),
 
-    [AuraId.DRUMS_OF_BATTLE]: buff({
-      hasteRating: 80,
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
+    // Racials and consumables
+    [AuraId.BERSERKING]: buff({ rankIds: [20554, 26296], duration: 10, trigger: BuffTrigger.ON_USE, summaryIcon: true }),
+    [AuraId.BLOOD_FURY]: buff({ duration: 15, trigger: BuffTrigger.ON_USE, summaryIcon: true }),
+    [AuraId.HOLY_STRENGTH]: buff({ duration: 15, summaryIcon: true }),
 
-    [AuraId.DYING_CURSE]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
+    // --- Debuffs the Rogue puts on enemies ---
+    [AuraId.DEADLY_POISON]: fromSim('DeadlyPoison', { debuff: true }),
+    [AuraId.DEATH_MARK]: fromSim('DeathMark', { debuff: true }),
+    [AuraId.EXPOSE_ARMOR]: fromSim('ExposeArmor', { debuff: true }),
+    [AuraId.GARROTE]: fromSim('Garrote', { debuff: true }),
+    [AuraId.HEMORRHAGE]: fromSim('Hemorrhage', { debuff: true, maxStack: 0 }),
+    [AuraId.OCCULT_POISON]: fromSim('OccultPoison', { debuff: true }),
+    [AuraId.RUPTURE]: fromSim('Rupture', { debuff: true, duration: 0 }),
+    [AuraId.WOUND_POISON]: fromSim('WoundPoison', { debuff: true }),
 
-    [AuraId.EMBRACE_SPIDER]: buff({
-      hasteRating: 505,
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.GREATER_DRUMS_OF_BATTLE]: buff({
-      hasteRating: 80,
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.FLAME_OF_THE_HEAVENS]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.FORGE_EMBER]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.HASTE]: buff({
-      hasteRating: 400,
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.HEROISM]: buff({
-      haste: 0.3,
-      trigger: BuffTrigger.EXTERNAL,
-      doesNotStackWith: [AuraId.POWER_INFUSION],
-      summaryIcon: true
-    }),
-
-    [AuraId.HYPERSPEED_ACCELERATION]: buff({
-      hasteRating: 340,
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.INNER_FOCUS]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.LIGHTWEAVE]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.LIVING_FLAME]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.MOONKIN_AURA]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      doesNotStackWith: [AuraId.RETRIBUTION_AURA],
-      dynamic: (baseData, event, settings) => ({
-        haste: settings.improvedMoonkinAura ? 0.03 : 0
-      })
-    }),
-
-    [AuraId.PANDORAS_PLEA]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.POWER_INFUSION]: buff({
-      haste: 0.2,
-      trigger: BuffTrigger.EXTERNAL,
-      doesNotStackWith: [AuraId.HEROISM, AuraId.BLOODLUST],
-      summaryIcon: true
-    }),
-
-    [AuraId.RETRIBUTION_AURA]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      doesNotStackWith: [AuraId.MOONKIN_AURA],
-      dynamic: (baseData, event, settings) => ({
-        haste: settings.improvedRetAura ? 0.03 : 0
-      })
-    }),
-
-    [AuraId.RUNE_OF_POWER]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      debuff: true,
-      summaryIcon: true
-    }),
-
-    [AuraId.SCALE_OF_FATES]: buff({
-      trigger: BuffTrigger.ON_USE,
-      hasteRating: 457,
-      summaryIcon: true
-    }),
-
-    [AuraId.SHADOWY_INSIGHT]: buff({
-      trigger: BuffTrigger.EXTERNAL
-    }),
-
-    [AuraId.SHADOW_CRASH]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      debuff: true,
-      haste: 1,
-      summaryIcon: true
-    }),
-
-    [AuraId.SLAG_IMBUED]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      haste: 1,
-      debuff: true,
-      summaryIcon: true
-    }),
-
-    [AuraId.SPEED_POTION]: buff({
-      hasteRating: 500,
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.STARLIGHT]: buff({
-      name: 'Starlight',
-      trigger: BuffTrigger.EXTERNAL,
-      debuff: true,
-      haste: 0.5,
-      summaryIcon: true,
-      infer: (analysis) => analysis.encounter.boss === 751, // Hodir
-      inferenceThresholds: {
-        add: 0.4,
-        remove: 0.3
-      }
-    }),
-
-    [AuraId.SUNDIAL]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.TOME_ARCANE_PHENOMENA]: buff({
-      hasteRating: 256,
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.TWILIGHT_SERPENT]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.WAR_PRISONER]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.WILD_MAGIC]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true
-    }),
-
-    [AuraId.WRATH_OF_AIR]: buff({
-      haste: 0.05,
-      trigger: BuffTrigger.EXTERNAL,
-      infer: (analysis) => analysis.applyWrathOfAir,
-      name: 'Wrath of Air', // name used when inferring
-      inferenceThresholds: {
-        add: .035,
-        remove: .025
-      }
-    }),
-
-    [AuraId.ABYSSAL_RUNE]: buff({
-      trigger: BuffTrigger.EXTERNAL,
-      summaryIcon: true
-    }),
-
-    [AuraId.SHARD_CRYSTAL_HEART]: buff({
-      trigger: BuffTrigger.ON_USE,
-      summaryIcon: true,
-      hasteRating: 512
-    }),
-
-    [AuraId.DRAGON_SOUL]: buff({
-      trigger: BuffTrigger.CAST_END,
-      maxStack: 10
-    }),
-
-    [AuraId.VOLATILE_POWER]: buff({
-      trigger: BuffTrigger.CAST_END,
-      maxStack: 8,
-      hasteRating: 57
-    }),
-
-    [AuraId.VOLATILE_POWER_HEROIC]: buff({
-      trigger: BuffTrigger.CAST_END,
-      maxStack: 8,
-      hasteRating: 64
-    })
+    // Other armor debuffs
+    [AuraId.SUNDER_ARMOR]: buff({ rankIds: [7386, 7405, 8380, 11596], debuff: true, maxStack: 5, duration: 30 }),
+    [AuraId.FAERIE_FIRE]: buff({ rankIds: [770, 778, 9749], debuff: true, duration: 40 }),
   }
+
+  public static dataByAuraId: IBuffLookup =
+    Object.keys(Buff.data).reduce((lookup, next) => {
+      const auraId = parseInt(next), data = Buff.data[auraId];
+      data.mainId = auraId;
+      lookup[auraId] = data;
+
+      for (const rankId of data.rankIds) {
+        lookup[rankId] = data;
+      }
+
+      return lookup;
+    }, {} as IBuffLookup);
 }
 
 interface IBuffLookup {
@@ -311,24 +122,25 @@ interface IBuffLookup {
 }
 
 export interface IBuffDetails {
-  id: AuraId;
+  /** Id of the aura as it appears in the event (any rank). */
+  id: number;
+  /** Highest rank id (the AuraId key). */
+  mainId: AuraId;
+  rankIds: number[];
   name: string;
+  icon?: string;
   debuff: boolean;
-  haste: number;
-  hasteRating: number;
+  /** Seconds at max rank; 0 when it varies (combo points) or is permanent. */
+  duration: number;
   trigger: BuffTrigger;
-  doesNotStackWith: AuraId[];
   summaryIcon: boolean;
   detailsIcon: boolean;
   stack: number;
   maxStack: number;
-  infer: boolean | ((analysis: PlayerAnalysis) => boolean);
-  inferenceThresholds?: { add: number, remove: number };
-  dynamic?: (baseData: IBuffDetails, event: IEventData, settings: Settings) => Partial<IBuffDetails>
 }
 
 export interface IBuffEvent {
-  id: AuraId,
+  id: number,
   data: IBuffDetails,
   event: IBuffData
 }

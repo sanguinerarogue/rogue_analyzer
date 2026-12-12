@@ -10,7 +10,7 @@ export function matchTarget(analysis: PlayerAnalysis,
                             allowUnknown = false) {
   const sourceId = source instanceof CastDetails ? source.targetId : source.targetID;
 
-  // multi-target channeled spells should skip this check (targetID is set on cast, but the damage hits are different)
+  // multi-target spells (explosives) skip this check (targetID is set on cast, but the damage hits are different)
   if (spellData.multiTarget) {
     return true;
   }

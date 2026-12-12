@@ -2,7 +2,8 @@
 
 WoW Forever Rogue Log Analyzer: an Angular app that reads a Warcraft Logs report from
 `forever.warcraftlogs.com` and shows a Rogue what to fix in a boss fight. It started as a copy of
-thewellnamed's Wrath Shadow Priest analyzer, so much of the code is still priest-specific until M2.
+thewellnamed's Wrath Shadow Priest analyzer; since M2 the spell and buff tables are the Rogue's (from the
+WoWSims Forever spell data) and the priest-only code is gone.
 
 ## Read first
 
@@ -41,6 +42,10 @@ thewellnamed's Wrath Shadow Priest analyzer, so much of the code is still priest
   from M2) is the source of truth. Replace the file when WoWSims updates it; don't hand-copy its
   logic. A cast that can't be evaluated is "can't judge", never a mistake.
 
+- Rogue spell data (M2): `src/app/logs/models/rogue-spell-data.generated.ts` is generated from WoWSims Forever by
+  `tools/gen-rogue-spell-data.mjs` (never edit it by hand). `spell-data.ts` (casts) and `buff-data.ts` (auras) build
+  on it and add only what the game files don't say. Unknown spells and auras are dropped from the cast analysis
+  (`LogsService.encounterEvents`), but `getFightData` keeps everything.
 - `LogsService.getFightData` (M1) reads everything for one Rogue in one fight, by player id and
   unfiltered by spell tables (`src/app/logs/models/fight-data.ts` has the helpers). The data check
   page at `#/check/<report>/<player>/<fight>` shows what was read; use it to verify fetch changes.

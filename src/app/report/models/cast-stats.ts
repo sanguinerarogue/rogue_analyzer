@@ -1,7 +1,6 @@
 import { CastDetails } from 'src/app/report/models/cast-details';
 import { DamageType, Spell } from 'src/app/logs/models/spell-data';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
-import { HasteUtils } from 'src/app/report/models/haste';
 
 export class CastStats {
   targetId: number|undefined;
@@ -19,12 +18,7 @@ export class CastStats {
   recalculate = true;
 
   protected analysis: PlayerAnalysis;
-  protected _totalWeightedSpellpower = 0;
   protected _totalNextCastLatency = 0;
-  protected _totalWeightedHaste = 0;
-  protected _totalHasteError = 0;
-  protected _avgHasteError = 0;
-  protected _hasteErrorCastCount = 0;
 
   private _casts: CastDetails[] = [];
   private _sortedCasts?: CastDetails[];
@@ -35,19 +29,10 @@ export class CastStats {
   private _damagePerGcd = 0;
   private _avgHitCount = 0;
   private _avgHit = 0;
-  private _avgHaste = 0;
-  private _avgSpellpower = 0;
   private _critRate = 0;
   private _avgNextCastLatency: number|undefined = undefined;
 
   private _targetStats: IStatsMap = {};
-
-  private _channelStats: IChannelStats = {
-    castCount: 0,
-    clippedEarlyCount: 0,
-    clippedEarlyPercent: 0,
-    totalClippedDamage: 0,
-  };
 
   private _cooldownStats: ICooldownStats = {
     castCount: 0,
@@ -138,38 +123,6 @@ export class CastStats {
     return this._avgHit;
   }
 
-  get avgSpellpower() {
-    if (this.recalculate) {
-      this.updateStats();
-    }
-
-    return this._avgSpellpower;
-  }
-
-  get avgHaste() {
-    if (this.recalculate) {
-      this.updateStats();
-    }
-
-    return this._avgHaste;
-  }
-
-  get avgHasteError() {
-    if (this.recalculate) {
-      this.updateStats();
-    }
-
-    return this._avgHasteError;
-  }
-
-  get hasteErrorCastCount() {
-    if (this.recalculate) {
-      this.updateStats();
-    }
-
-    return this._hasteErrorCastCount;
-  }
-
   get avgNextCastLatency() {
     if (this.recalculate) {
       this.updateStats();
@@ -186,10 +139,6 @@ export class CastStats {
     return this._critRate;
   }
 
-  get hasChannelStats() {
-    return this._channelStats.castCount > 0;
-  }
-
   get hasCooldownStats() {
     return this._cooldownStats.castCount > 0;
   }
@@ -200,14 +149,6 @@ export class CastStats {
 
   get hasDotDowntimeStats() {
     return this._dotDowntimeStats.castCount > 0;
-  }
-
-  get channelStats() {
-    if (this.recalculate) {
-      this.updateStats();
-    }
-
-    return this._channelStats;
   }
 
   get cooldownStats() {
@@ -263,31 +204,15 @@ export class CastStats {
       });
     }
 
-    const spellData = Spell.get(cast.spellId, this.analysis, cast.haste);
+    const spellData = Spell.get(cast.spellId);
 
     if (spellData.gcd) {
-      // if there was pushback, count it as latency or as time lost.
-      const castTime = Math.min(cast.castTimeMs / 1000, cast.baseCastTime);
-      const gcds = castTime > cast.gcd ? (castTime / cast.gcd) : 1;
-
-      this.gcds += gcds;
-      this._totalWeightedHaste += cast.haste * gcds;
+      this.gcds++;
     }
 
-    // exclude early MF clips from average latency
-    // todo -- might need to revisit this for overall latency
-    if (cast.nextCastLatency !== undefined && !cast.clippedEarly) {
+    if (cast.nextCastLatency !== undefined) {
       this._totalNextCastLatency += cast.nextCastLatency;
       this.latencyCount++;
-    }
-
-    // check haste calc error
-    if (HasteUtils.canInferHaste(cast, spellData)) {
-      const error = HasteUtils.getHasteError(cast, spellData);
-      if (Math.abs(error) < HasteUtils.ERROR_THRESHOLD) {
-        this._totalHasteError += error;
-        this._hasteErrorCastCount++;
-      }
     }
 
     // stats below are specific to damage spells...
@@ -304,9 +229,6 @@ export class CastStats {
       this.totalHits += this.evaluateHits(cast, totalDamage);
       this.totalCrits += this.evaluateCrits(cast);
       this.totalDamageInstances += cast.instances.length;
-      this._totalWeightedSpellpower += (cast.spellPower * totalDamage);
-    } else {
-      this._totalWeightedSpellpower += cast.spellPower;
     }
 
     if (cast.instances.length > 0) {
@@ -318,22 +240,6 @@ export class CastStats {
 
       if (this.maxTimestamp === 0 || lastInstance.timestamp > this.maxTimestamp) {
         this.maxTimestamp = lastInstance.timestamp;
-      }
-    }
-
-    if (this.addChannelStats(cast)) {
-      this._channelStats.castCount++;
-
-      if (cast.clippedEarly) {
-        this._channelStats.clippedEarlyCount++;
-
-        // assume one lost tick and include non-crit damage for that tick
-        // using the (normalized) damage of the prior tick.
-        // Note: Crit rate is factored in when this is presented via ChannelFields
-        const lastTick = cast.instances[cast.instances.length - 1];
-        const lostDamage = lastTick.isCrit ? lastTick.totalDamage/2 : lastTick.totalDamage;
-
-        this._channelStats.totalClippedDamage += lostDamage * cast.earlyClipLostDamageFactor;
       }
     }
 
@@ -399,11 +305,7 @@ export class CastStats {
       this.totalDamageInstances += next.totalDamageInstances;
       this.gcds += next.gcds;
 
-      this._totalWeightedSpellpower += next._totalWeightedSpellpower;
-      this._totalWeightedHaste += next._totalWeightedHaste;
       this._totalNextCastLatency += next._totalNextCastLatency;
-      this._totalHasteError += next._totalHasteError;
-      this._hasteErrorCastCount += next._hasteErrorCastCount;
 
       if (this.minTimestamp === 0 || next.minTimestamp < this.minTimestamp) {
         this.minTimestamp = next.minTimestamp;
@@ -411,12 +313,6 @@ export class CastStats {
 
       if (this.maxTimestamp === 0 || next.maxTimestamp > this.maxTimestamp) {
         this.maxTimestamp = next.maxTimestamp;
-      }
-
-      if (next.hasChannelStats) {
-        this._channelStats.castCount += next.channelStats.castCount;
-        this._channelStats.clippedEarlyCount += next.channelStats.clippedEarlyCount;
-        this._channelStats.totalClippedDamage += next.channelStats.totalClippedDamage;
       }
 
       if (next.hasCooldownStats) {
@@ -460,15 +356,8 @@ export class CastStats {
     this._damagePerGcd = this.totalDamage / this.gcds;
     this._avgHit = this.totalHits > 0 ? this.totalDamage / this.totalHits : 0;
     this._avgHitCount = this.successCount > 0 ? this.totalHits / this.successCount : 0;
-    this._avgSpellpower = this._totalWeightedSpellpower / (this.totalDamage || this.castCount);
     this._avgNextCastLatency = this._totalNextCastLatency / this.latencyCount;
-    this._avgHaste = this._totalWeightedHaste / this.gcds;
-    this._avgHasteError = this._totalHasteError / this._hasteErrorCastCount;
     this._critRate = this.totalDamageInstances > 0 ? this.totalCrits / this.totalDamageInstances : 0;
-
-    if (this.hasChannelStats) {
-      this._channelStats.clippedEarlyPercent = this._channelStats.clippedEarlyCount / this._channelStats.castCount;
-    }
 
     if (this.hasCooldownStats) {
       this._cooldownStats.avgOffCooldown = this._cooldownStats.totalOffCooldown / this._cooldownStats.castCount;
@@ -508,8 +397,8 @@ export class CastStats {
     const start = cast.castStart;
     let end;
 
-    // For DoT/Channel, use the timestamp of the last instance
-    if ([DamageType.DOT, DamageType.CHANNEL].includes(spellData.damageType) && cast.instances.length > 0) {
+    // For DoTs, use the timestamp of the last instance
+    if (spellData.damageType === DamageType.DOT && cast.instances.length > 0) {
       end = cast.instances[cast.instances.length - 1].timestamp;
     }
 
@@ -527,12 +416,8 @@ export class CastStats {
     return { start, end };
   }
 
-  private addChannelStats(cast: CastDetails) {
-    return Spell.baseData(cast.spellId).damageType === DamageType.CHANNEL;
-  }
-
   private addCooldownStats(cast: CastDetails) {
-    return Spell.get(cast.spellId, this.analysis).cooldown > 0 && cast.timeOffCooldown !== undefined;
+    return Spell.get(cast.spellId).cooldown > 0 && cast.timeOffCooldown !== undefined;
   }
 
   private addClipStats(cast: CastDetails) {
@@ -595,13 +480,6 @@ export class CastStats {
 
 export interface IStatsMap {
   [key: number]: CastStats;
-}
-
-export interface IChannelStats {
-  castCount: number;
-  clippedEarlyCount: number;
-  clippedEarlyPercent: number;
-  totalClippedDamage: number;
 }
 
 export interface ICooldownStats {

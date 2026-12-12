@@ -22,30 +22,6 @@
         </mat-form-field>
       }
 
-      @if (showStatsByHitCount) {
-        <mat-form-field class="fill" appearance="outline">
-          <mat-label>Filter Hits</mat-label>
-          <mat-select [formControl]="hitCount">
-            <mat-option value="-1">All Casts</mat-option>
-            @for (option of hitCounts; track option) {
-              <mat-option [value]="option">{{option}}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      }
-    </div>
-
-    <div class="right">
-      <mat-button-toggle-group class="haste-toggle" appearance="legacy" (change)="onToggleHaste($event)">
-        <mat-button-toggle value="power">Power</mat-button-toggle>
-        <mat-button-toggle value="haste">Haste</mat-button-toggle>
-      </mat-button-toggle-group>
-      <a class="navigation settings" routerLink="settings" matTooltip="Open Settings" matTooltipClass="tooltip" [matTooltipShowDelay]="200">
-        <mat-icon aria-hidden="false" fontIcon="settings"></mat-icon>
-      </a>
-      <a class="navigation export" routerLink="export" matTooltip="Sim Export" matTooltipClass="tooltip" [matTooltipShowDelay]="200">
-        <mat-icon aria-hidden="false" fontIcon="open_in_new"></mat-icon>
-      </a>
     </div>
   </section>
 
@@ -56,7 +32,7 @@
           <mat-panel-title>
             <span class="cast-status" [ngClass]="highlight.overall(cast)"></span>
             <span class="timestamp table-accent">{{ offsetTime(cast.castEnd) }}</span>
-            <span class="icon" [ngClass]="iconClass(cast)"></span>
+            <span class="icon" [style.background-image]="castIcon(cast)"></span>
             <span class="name spell-accent" [ngClass]="{ 'no-target': !cast.targetId }">{{ cast.name }}</span>
             <span class="target"> {{ targetName(cast.targetId, cast.targetInstance) }}</span>
           </mat-panel-title>
@@ -66,7 +42,7 @@
               <span class="buffs">
                 @for (buff of cast.summaryBuffs; track buff.id) {
                   <span class="buff">
-                    <span class="icon" [ngClass]="buffClass(buff)" [matTooltip]="buffTooltip(buff)" matTooltipClass="tooltip" [matTooltipShowDelay]="200"></span>
+                    <span class="icon" [style.background-image]="buffIcon(buff)" [matTooltip]="buffTooltip(buff)" matTooltipClass="tooltip" [matTooltipShowDelay]="200"></span>
                   </span>
                 }
               </span>
@@ -91,23 +67,15 @@
                   <span [ngClass]="highlight.hits(cast)">{{ hits(cast) }}</span>
                 </span>
               }
-              @if (showHaste) {
-                <span class="haste">Haste: <span class="table-accent">{{ haste(cast) }}</span></span>
-              }
-              @if (!showHaste) {
-                <span class="power">Power: <span class="table-accent">{{ cast.spellPower }}</span></span>
-              }
+              <span class="power">AP: <span class="table-accent">{{ cast.attackPower }}</span></span>
               @if (!cast.failed) {
                 <span class="damage">
                   <span class="damage-label">Damage: </span>
                   <span class="spell-accent" [ngClass]="{ 'crit': cast.crit }">{{ cast.totalDamage }}</span>
                 </span>
               }
-              @if (cast.resisted) {
-                <span class="damage"><span class="text-warning">Resisted</span></span>
-              }
-              @if (cast.immune) {
-                <span class="damage"><span class="text-warning">Immune</span></span>
+              @if (cast.failed) {
+                <span class="damage"><span class="text-warning">{{ cast.failedLabel }}</span></span>
               }
             </mat-panel-description>
           }
@@ -115,22 +83,12 @@
 
         <ng-template matExpansionPanelContent>
           <span class="cast-status" [ngClass]="highlight.overall(cast)"></span>
-          <div class="cast-details" ngClass="toggle-{{hasteToggle.value}}">
-            <div>Cast Time: <span class="table-accent">{{ castTime(cast) }}s</span></div>
-            <div class="haste">Haste: <span class="table-accent">{{ haste(cast) }}</span></div>
-            <div class="spellpower">Spellpower: <span class="table-accent">{{ cast.spellPower }}</span></div>
-            @if (isChannel(cast)) {
-              <div>
-                Delay:
-                <span [ngClass]="highlight.channelLatency(cast)">{{ latency(cast.nextCastLatency) }}</span>
-              </div>
-            }
-            @if (!isChannel(cast)) {
-              <div>
-                Delay:
-                <span [ngClass]="highlight.castLatency(cast)">{{ latency(cast.nextCastLatency) }}</span>
-              </div>
-            }
+          <div class="cast-details">
+            <div class="attackpower">Attack power: <span class="table-accent">{{ cast.attackPower }}</span></div>
+            <div>
+              Delay:
+              <span [ngClass]="highlight.castLatency(cast)">{{ latency(cast.nextCastLatency) }}</span>
+            </div>
             @if (isDot(cast)) {
               <div>
                 DoT downtime:
@@ -139,12 +97,6 @@
               <div>
                 Clipped Previous:
                 <span [ngClass]="highlight.clippedDotCast(cast)">{{ cast.clippedPreviousCast }}</span>
-              </div>
-            }
-            @if (isChannel(cast)) {
-              <div>
-                Clipped early:
-                <span [ngClass]="highlight.clippedEarly(cast)">{{ cast.clippedEarly }}</span>
               </div>
             }
             @if (hasCooldown(cast)) {
@@ -166,8 +118,8 @@
               Buffs: <br/>
               @for (buff of cast.detailBuffs; track buff.id) {
                 <span class="buff">
-                  <a target="_blank" href="https://www.wowhead.com/wotlk/spell={{buff.id}}">
-                    <span class="icon" [ngClass]="buffClass(buff)" [matTooltip]="buffTooltip(buff)" matTooltipClass="tooltip" [matTooltipShowDelay]="200"></span>
+                  <a target="_blank" href="https://www.wowhead.com/classic/spell={{buff.id}}">
+                    <span class="icon" [style.background-image]="buffIcon(buff)" [matTooltip]="buffTooltip(buff)" matTooltipClass="tooltip" [matTooltipShowDelay]="200"></span>
                   </a>
                 </span>
               }
@@ -206,7 +158,7 @@
     @if (spellData && casts.length === 0) {
       <mat-expansion-panel class="text-notice" disabled>
         <mat-expansion-panel-header>
-          No casts found. Check target/spell/hit filters. Also, are you using max rank?
+          No casts found. Check the target and spell filters.
         </mat-expansion-panel-header>
       </mat-expansion-panel>
     }

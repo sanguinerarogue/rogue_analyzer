@@ -35,7 +35,7 @@ export class StatHighlights {
   }
 
   /**
-   * Hit count for DoT/Channel
+   * Hit count for DoTs
    * @param {CastDetails} cast
    * @return {string} CSS style
    */
@@ -53,7 +53,7 @@ export class StatHighlights {
   }
 
   /**
-   * Time off cooldown for MB/Death
+   * Time off cooldown
    * @param data
    */
   cooldown(data: CastDetails|CastStats) {
@@ -62,40 +62,7 @@ export class StatHighlights {
   }
 
   /**
-   * Early MF clipping
-   * @param data
-   */
-  clippedEarly(data: CastDetails|CastStats) {
-    return this.textHighlight(this.evaluator.earlyClips(data));
-  }
-
-  /**
-   * DPS lost to early MF clipping
-   * @param lostDps
-   */
-  clippedEarlyDps(lostDps: string|number) {
-    return this.textHighlight(this.evaluator.threshold('clippedEarlyDps', parseFloat(lostDps as string)));
-  }
-
-  /**
-   * Post-channel latency for MF
-   * @param {CastDetails|CastStats} data
-   * @return {string} CSS style
-   */
-  channelLatency(data: CastDetails|CastStats) {
-    let status;
-
-    if (data instanceof CastDetails) {
-      status = this.evaluator.threshold('channelLatency', data.nextCastLatency);
-    } else {
-      status = this.evaluator.threshold('avgChannelLatency', data.avgNextCastLatency);
-    }
-
-    return this.textHighlight(status);
-  }
-
-  /**
-   * Post-cast latency (non-channeled spells)
+   * Post-cast latency
    * @param {CastDetails|CastStats} data
    * @return {string} CSS style
    */

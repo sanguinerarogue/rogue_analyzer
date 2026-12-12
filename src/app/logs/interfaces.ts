@@ -41,6 +41,8 @@ export interface IEventsResponse {
 export interface IAbilityData {
   name: string;
   guid: number;
+  /** Icon file name, e.g. "ability_rogue_slicedice.jpg" (see abilityIconUrl). */
+  abilityIcon?: string;
 }
 
 export interface IEventData {
@@ -94,12 +96,12 @@ export interface IDebuffData extends IEventData {
 export interface ICombatantData extends IEventData {
   type: 'combatantinfo';
   faction: number;
-  intellect: number;
-  spirit: number;
-  stamina: number;
-  critSpell: number;
-  hasteSpell: number;
-  hitSpell: number;
+  intellect?: number;
+  spirit?: number;
+  stamina?: number;
+  critSpell?: number;
+  hasteSpell?: number;
+  hitSpell?: number;
   agility?: number;
   strength?: number;
   critMelee?: number;

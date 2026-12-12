@@ -1,43 +1,34 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   Input, OnChanges,
-  OnInit, SimpleChanges,
-  ViewChild
+  OnInit, SimpleChanges
 } from '@angular/core';
 import { ReactiveFormsModule, UntypedFormControl } from '@angular/forms';
-import { RouterModule } from '@angular/router';
 import { NgClass } from '@angular/common';
-import { MatButtonToggleChange, MatButtonToggleGroup, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatExpansionModule } from '@angular/material/expansion';
 
 import { CastDetails } from 'src/app/report/models/cast-details';
-import { EventService } from 'src/app/event.service';
 import { DamageType, ISpellData, Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { StatHighlights } from 'src/app/report/analysis/stat-highlights';
-import { ParamsService, ParamType } from 'src/app/params.service';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import * as StatUtils from 'src/app/report/models/stat-utils';
 import { IBuffDetails } from 'src/app/logs/models/buff-data';
+import { abilityIconUrl } from 'src/app/logs/models/icons';
 
 @Component({
   selector: 'casts',
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    RouterModule,
     NgClass,
     MatFormFieldModule,
     MatSelectModule,
-    MatButtonToggleModule,
-    MatIconModule,
     MatTooltipModule,
     MatExpansionModule,
   ],
@@ -45,22 +36,17 @@ import { IBuffDetails } from 'src/app/logs/models/buff-data';
   styleUrls: ['./casts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
+export class CastsComponent implements OnInit, OnChanges {
   @Input() analysis!: PlayerAnalysis;
   @Input() spellId!: SpellId;
   @Input() highlight!: StatHighlights;
-  @Input() hitCounts!: number[];
   @Input() casts!: CastDetails[];
-
-  @ViewChild(MatButtonToggleGroup) hasteToggle!: MatButtonToggleGroup;
 
   visibleCasts!: CastDetails[];
   spellData: ISpellData|undefined;
   spellFilter = new UntypedFormControl();
-  hitCount = new UntypedFormControl(-1);
   spells: { id: string; name: string }[] = [];
   spellNames!: { [id: string]: string };
-  showHaste = false;
 
   format = StatUtils.format;
   duration = StatUtils.duration;
@@ -68,12 +54,9 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
 
   private initialized = false;
 
-  constructor(private changeDetectorRef: ChangeDetectorRef,
-              private eventSvc: EventService,
-              private params: ParamsService) {}
+  constructor(private changeDetectorRef: ChangeDetectorRef) {}
 
   ngOnInit() {
-    this.initializeParams();
     this.initializeFormHandlers();
     this.filterCasts();
 
@@ -105,32 +88,8 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
     }
   }
 
-  ngAfterViewInit() {
-    this.showHaste = JSON.parse(localStorage.getItem('showCastHaste') || 'false');
-    this.updateHasteToggle();
-
-    this.eventSvc.subscribe<boolean>('showCastHaste', (e) => {
-      this.showHaste = e.data;
-      this.updateHasteToggle();
-    });
-  }
-
-  onToggleHaste(toggle: MatButtonToggleChange) {
-    const value = toggle.value === 'haste';
-
-    if (this.showHaste !== value) {
-      this.showHaste = value;
-      localStorage.setItem('showCastHaste', JSON.stringify(this.showHaste));
-      this.eventSvc.broadcast<boolean>('showCastHaste', this.showHaste);
-    }
-  }
-
   get filterSpells() {
     return this.spellId === SpellId.NONE;
-  }
-
-  get showStatsByHitCount() {
-    return this.spellData?.statsByTick === true;
   }
 
   getSpellNames(spellIds: SpellId[]) {
@@ -157,16 +116,12 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
     return Spell.baseData(cast.spellId).damageType === DamageType.DOT;
   }
 
-  isChannel(cast: CastDetails) {
-    return Spell.baseData(cast.spellId).damageType === DamageType.CHANNEL;
-  }
-
   hasCooldown(cast: CastDetails) {
     return Spell.baseData(cast.spellId).cooldown > 0;
   }
 
   expectHits(cast: CastDetails) {
-    return ([DamageType.DOT, DamageType.CHANNEL, DamageType.AOE].includes(Spell.baseData(cast.spellId).damageType));
+    return ([DamageType.DOT, DamageType.AOE].includes(Spell.baseData(cast.spellId).damageType));
   }
 
   maxRank(cast: CastDetails) {
@@ -175,11 +130,11 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
 
   maxHits(cast: CastDetails) {
     const spell = Spell.baseData(cast.spellId);
-    return [DamageType.DOT, DamageType.CHANNEL].includes(spell.damageType) && spell.maxDamageInstances > 0;
+    return spell.damageType === DamageType.DOT && spell.maxDamageInstances > 0;
   }
 
   hits(cast: CastDetails) {
-    const spellData = Spell.get(cast.spellId, this.analysis);
+    const spellData = Spell.get(cast.spellId);
     let hits = cast.hits.toString();
 
     if (this.maxHits(cast)) {
@@ -189,16 +144,8 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
     return hits;
   }
 
-  haste(cast: CastDetails) {
-    return cast.haste > 0 ?
-      this.format(cast.haste * 100, cast.haste > 0.1 ? 0 : 1, '%') :
-      '---';
-  }
-
-  buffClass(buff: IBuffDetails) {
-    return {
-      [`spell-${buff.id}`]: true
-    }
+  buffIcon(buff: IBuffDetails) {
+    return abilityIconUrl(buff.icon);
   }
 
   buffTooltip(buff: IBuffDetails) {
@@ -206,41 +153,14 @@ export class CastsComponent implements OnInit, OnChanges, AfterViewInit {
     return `${buff.name} (${detail})`;
   }
 
-  iconClass(cast: CastDetails) {
-    return {
-      [`spell-${cast.spellId}`]: true
-    };
-  }
-
-  private initializeParams() {
-    if (this.params.has(ParamType.TICKS)) {
-      const ticks = parseInt(this.params.get(ParamType.TICKS));
-      if (ticks >= 0 && ticks <= 3) {
-        this.hitCount.setValue(ticks);
-      }
-    }
+  castIcon(cast: CastDetails) {
+    return abilityIconUrl(cast.icon);
   }
 
   private initializeFormHandlers() {
     this.spellFilter.valueChanges.subscribe(() => {
       this.filterCasts();
     });
-
-    this.hitCount.valueChanges.subscribe(() => {
-      if (!this.spellData?.statsByTick) {
-        return;
-      }
-
-      this.eventSvc.broadcast<number>('hitCount', this.hitCount.value);
-      this.filterCasts();
-    });
-  }
-
-  private updateHasteToggle() {
-    const value = this.showHaste ? 'haste' : 'power';
-    if (this.hasteToggle.value !== value) {
-      this.hasteToggle.writeValue(value);
-    }
   }
 
   private filterCasts() {

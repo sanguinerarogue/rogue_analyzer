@@ -3,7 +3,7 @@ import { ResourceType } from 'src/app/logs/interfaces';
 
 /**
  * Everything M1 reads from a Forever log for one Rogue in one fight.
- * Unlike the Shadow Priest analysis, nothing here is filtered by a spell table: every cast, aura and
+ * Unlike the cast analysis (LogsService.encounterEvents), nothing here is filtered by a spell table: every cast, aura and
  * resource change of the player is kept, so later milestones can decide what to use.
  */
 export interface IFightData {

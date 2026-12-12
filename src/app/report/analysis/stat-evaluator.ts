@@ -25,24 +25,7 @@ export class StatEvaluator {
       }
     },
 
-    // post-channel latency
-    channelLatency: {
-      levels: {
-        [Status.WARNING]: 0.3,
-        [Status.NOTICE]: 0.2
-      },
-      castProperty: 'nextCastLatency',
-      damageTypes: [DamageType.CHANNEL]
-    },
-
-    avgChannelLatency: {
-      levels: {
-        [Status.WARNING]: 0.3,
-        [Status.NOTICE]: 0.2
-      }
-    },
-
-    // post-cast latency for other spell types
+    // post-cast latency
     castLatency: {
       levels: {
         [Status.WARNING]: 0.2,
@@ -64,22 +47,6 @@ export class StatEvaluator {
         [Status.WARNING]: 0.1,
         [Status.NOTICE]: 0.05
       }
-    },
-
-    // MF clipped early
-    clippedEarlyPercent: {
-      levels: {
-        [Status.WARNING]: 0.05,
-        [Status.NOTICE]: 0.02
-      }
-    },
-
-    // Clipped MF DPS
-    clippedEarlyDps: {
-      levels: {
-        [Status.WARNING]: 50,
-        [Status.NOTICE]: 20
-      }
     }
   };
 
@@ -90,21 +57,13 @@ export class StatEvaluator {
    */
   overall(cast: CastDetails): Status {
     // note: conditions are in order of priority for determining severity
-    const spellData = Spell.get(cast.spellId, this.analysis, cast.haste);
+    const spellData = Spell.get(cast.spellId);
 
-    if (cast.resisted) {
-      return Status.NORMAL;
-    }
-
-    if (cast.immune) {
-      return Status.NOTICE;
+    if (cast.failed) {
+      return cast.immune ? Status.NOTICE : Status.NORMAL;
     }
 
     if (cast.clippedPreviousCast) {
-      return Status.WARNING;
-    }
-
-    if (cast.clippedEarly) {
       return Status.WARNING;
     }
 
@@ -124,11 +83,7 @@ export class StatEvaluator {
   }
 
   hits(cast: CastDetails): Status {
-    const spellData = Spell.get(cast.spellId, this.analysis, cast.haste);
-
-    if (cast.clippedEarly) {
-      return Status.WARNING;
-    }
+    const spellData = Spell.get(cast.spellId);
 
     if (this.missingTicks(cast, spellData)) {
       return Status.NOTICE;
@@ -149,16 +104,7 @@ export class StatEvaluator {
     return this.threshold(statName, dotDowntime);
   }
 
-  earlyClips(data: CastDetails|CastStats): Status {
-    if (data instanceof CastStats) {
-      return this.threshold('clippedEarlyPercent', data.channelStats.clippedEarlyPercent);
-    }
-
-    return ((data as CastDetails).clippedEarly) ? Status.WARNING : Status.NORMAL;
-  }
-
   missingTicks(cast: CastDetails, spellData: ISpellData) {
-    // doesn't apply to mind sear (or channeled aoe in general)
     if (spellData.maxDamageInstances === 0) {
       return false;
     }

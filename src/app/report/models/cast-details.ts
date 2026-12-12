@@ -1,22 +1,30 @@
 import { DamageInstance } from 'src/app/report/models/damage-instance';
-import { DamageType, Spell } from 'src/app/logs/models/spell-data';
-import { HitType } from 'src/app/logs/models/hit-type.enum';
+import { HitType, isFailedHit } from 'src/app/logs/models/hit-type.enum';
 import { IAbilityData } from 'src/app/logs/interfaces';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
-import { HasteUtils } from 'src/app/report/models/haste';
-import { IBuffDetails, IBuffEvent } from 'src/app/logs/models/buff-data';
+import { IBuffDetails } from 'src/app/logs/models/buff-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
+
+const FAILED_LABELS: {[hitType: number]: string} = {
+  [HitType.MISS]: 'Miss',
+  [HitType.DODGE]: 'Dodge',
+  [HitType.PARRY]: 'Parry',
+  [HitType.DEFLECT]: 'Deflect',
+  [HitType.IMMUNE]: 'Immune',
+  [HitType.EVADE]: 'Evade',
+  [HitType.RESIST]: 'Resist'
+};
 
 export class CastDetails {
   spellId: SpellId; // the main ID for the spell (i.e. the max rank spell ID)
   castId: SpellId; // the actual spell ID in the log
   name: string;
+  icon?: string;
   rank: number|undefined;
   downranked: boolean;
   castStart: number;
   castEnd: number;
   castTimeMs: number; // in ms, from start/end events
-  baseCastTime: number; // in secs, includes haste at time of cast
   sourceId: number;
   targetId: number;
   targetInstance: number;
@@ -29,23 +37,14 @@ export class CastDetails {
   totalResisted = 0;
   hits = 0;
   crits = 0;
-  spellPower = 0;
+  attackPower = 0;
 
-  // for DoTs/flay (spells with multiple damage ticks), did this cast clip a previous cast
+  // for DoTs (spells with multiple damage ticks), did this cast clip a previous cast
   clippedPreviousCast = false;
   clippedTicks = 0;
 
-  // latency between casts.
-  // for channeled spells, delta from the last damage tick (effective end of channel) until next cast (of any spell)
-  // for all else, based on cast start/end
+  // latency between casts, based on cast start/end and the GCD
   nextCastLatency?: number;
-
-  // for channeled spells, was the channel clipped very close to the next tick?
-  clippedEarly = false;
-
-  // for early clips, the ratio between the delta from last tick to the time for next tick
-  // e.g. a number from 0-1 where 1 represents the clip was immediately prior to the expected next tick
-  earlyClipLostDamageFactor = 0;
 
   // for DoTs, downtime between last tick and first tick of this cast
   dotDowntime?: number;
@@ -57,7 +56,6 @@ export class CastDetails {
   truncated = false;
 
   gcd = 0;
-  haste = 0;
 
   private _summaryBuffs!: IBuffDetails[];
   private _detailBuffs!: IBuffDetails[];
@@ -68,6 +66,7 @@ export class CastDetails {
     this.rank = params.rank;
     this.downranked = params.downranked;
     this.name = params.ability.name;
+    this.icon = params.ability.abilityIcon;
 
     this.sourceId = params.sourceId;
     this.targetId = params.targetId;
@@ -77,10 +76,8 @@ export class CastDetails {
     this.castTimeMs = params.castEnd - params.castStart;
 
     this.buffs = params.buffs;
-    this.spellPower = params.spellPower;
-    this.haste = params.haste;
+    this.attackPower = params.attackPower;
     this.gcd = params.gcd;
-    this.baseCastTime = HasteUtils.castTime(this.spellId, params.haste);
   }
 
   setInstances(instances: DamageInstance[]) {
@@ -93,7 +90,7 @@ export class CastDetails {
       resisted += next.resisted;
       targets.push(next.targetId);
 
-      if (![HitType.RESIST, HitType.IMMUNE].includes(next.hitType)) {
+      if (!isFailedHit(next.hitType)) {
         hits++;
       }
 
@@ -109,16 +106,15 @@ export class CastDetails {
     this.crits = crits;
     this.allTargets = [... new Set(targets)];
     this.setHitType();
-
-    // For channeled spells, set cast time to last tick
-    if (Spell.data[this.spellId].damageType === DamageType.CHANNEL && instances.length > 0) {
-      this.castTimeMs = this.lastDamageTimestamp! - this.castStart;
-      this.baseCastTime = this.castTimeMs / 1000;
-    }
   }
 
   get failed() {
-    return [HitType.RESIST, HitType.IMMUNE].includes(this.hitType);
+    return isFailedHit(this.hitType);
+  }
+
+  /** "Miss", "Dodge", "Parry", "Resist", "Immune" or "Evade" for a cast that did nothing; else undefined. */
+  get failedLabel(): string|undefined {
+    return this.failed ? FAILED_LABELS[this.hitType] : undefined;
   }
 
   get resisted() {
@@ -162,7 +158,7 @@ export class CastDetails {
   }
 
   hasBuff(id: AuraId) {
-    return this.buffs.some((b) => b.id === id);
+    return this.buffs.some((b) => b.mainId === id);
   }
 
   addBuff(buff: IBuffDetails) {
@@ -170,7 +166,7 @@ export class CastDetails {
   }
 
   removeBuff(id: AuraId) {
-    const index = this.buffs.findIndex((b) => b.id === id);
+    const index = this.buffs.findIndex((b) => b.mainId === id);
     if (index < 0) {
       return;
     }
@@ -210,8 +206,7 @@ interface ICastDetailsParams {
   targetInstance: number;
   castStart: number;
   castEnd: number;
-  spellPower: number;
-  haste: number;
+  attackPower: number;
   gcd: number;
   buffs: IBuffDetails[];
 }

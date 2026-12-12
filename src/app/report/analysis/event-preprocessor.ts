@@ -28,10 +28,8 @@ export class EventPreprocessor {
   }
 
   run(): IEncounterEvents {
-    // prune extraneous shadowfiend damage events from other priests
-    // todo -- would probably be nicer to find a way to avoid querying these...
     this.damage = this.inputEvents.damage
-      .filter((e) => e.sourceID === this.actor.id || e.sourceID === this.actor.shadowFiendId)
+      .filter((e) => e.sourceID === this.actor.id)
       .map((e) => Object.assign({}, e, { read: false }));
 
     // infer missing casts
@@ -60,9 +58,9 @@ export class EventPreprocessor {
       EventPreprocessor.INFER_CASTS_EVENT_COUNT - 1 :
       this.damage.length - 1;
 
-    // find first damage cast so we can borrow its spellpower if we find a missing cast
+    // find first damage cast so we can borrow its attack power if we find a missing cast
     const firstDamageCast = casts.find((c) =>
-      c.type === 'cast' && Spell.dataBySpellId[mapSpellId(c.ability.guid)].damageType !== DamageType.NONE
+      c.type === 'cast' && Spell.dataBySpellId[mapSpellId(c.ability.guid)]?.damageType !== DamageType.NONE
     );
 
     for (let i = instancesToCheck; i >= 0; i--) {
@@ -75,17 +73,17 @@ export class EventPreprocessor {
 
       let castIndex = 0, match = false,
         nextCast = casts[castIndex],
-        castSpell = Spell.baseData(mapSpellId(nextCast.ability.guid));
+        castSpell = nextCast && Spell.baseData(mapSpellId(nextCast.ability.guid));
 
-      do {
+      while (nextCast && nextCast.timestamp < instance.timestamp + EventAnalyzer.EVENT_LEEWAY) {
         const damageSpell = Spell.fromDamageId(instance.ability.guid);
-        if (damageSpell?.mainId === castSpell.mainId && matchTarget(this.analysis, nextCast, castSpell, instance, true)) {
+        if (damageSpell?.mainId === castSpell?.mainId && matchTarget(this.analysis, nextCast, castSpell, instance, true)) {
           match = true;
           break;
         }
         nextCast = casts[++castIndex];
-        castSpell = Spell.baseData(mapSpellId(nextCast.ability.guid));
-      } while (nextCast && nextCast.timestamp < instance.timestamp + EventAnalyzer.EVENT_LEEWAY);
+        castSpell = nextCast && Spell.baseData(mapSpellId(nextCast.ability.guid));
+      }
 
       if (!match && !spellIdsInferred.includes(instance.ability.guid)) {
         casts.unshift({
@@ -99,7 +97,7 @@ export class EventPreprocessor {
           maxHitPoints: 100,
           read: false,
           merged: false,
-          spellPower: firstDamageCast?.spellPower || 0 // we really have no idea, but it should be close to this
+          attackPower: firstDamageCast?.attackPower || 0 // we really have no idea, but it should be close to this
         });
         spellIdsInferred.push(instance.ability.guid);
       }
@@ -111,7 +109,7 @@ export class EventPreprocessor {
   private inferCastTimestamp(damage: IDamageData) {
     const spellData = Spell.baseData(mapSpellId(damage.ability.guid));
 
-    if ([DamageType.DOT, DamageType.CHANNEL].includes(spellData?.damageType)) {
+    if (spellData?.damageType === DamageType.DOT) {
       // First find the earliest tick we want to associate to our inferred cast,
       // then infer the cast time based on how frequently the spell ticks
       let timeToTick: number, earliestPossible: number;
@@ -140,7 +138,7 @@ export class EventPreprocessor {
   private inferMissingBuffs() {
     // create fake buff events for tracked auras present at encounter start.
     const buffs: IBuffData[] = this.analysis.actorInfo.auras
-      .filter((aura) => Buff.data.hasOwnProperty(aura.ability))
+      .filter((aura) => Buff.isTracked(aura.ability))
       .map((aura) => ({
         type: 'applybuff',
         timestamp: this.analysis.encounter.start - 1,
@@ -152,16 +150,8 @@ export class EventPreprocessor {
         merged: false
       }));
 
-    // for auras discovered from the summary, bonus stats are applied to the ActorStats
-    // but we'll process those through our normal buff processing loop, so we want to remove them
-    for (const event of buffs) {
-      this.updateActorStats(event);
-    }
-
-    // append in-combat events
-    // note: treating buffs and debuffs similarly, we only care about debuffs that actuall "buff" the player...
+    // append in-combat events (buffs on the player; enemy debuffs are kept separately in `debuffs`)
     buffs.push(... this.inputEvents.buffs.slice());
-    buffs.push(... this.inputEvents.debuffs.slice());
     buffs.sort((a, b) => a.timestamp - b.timestamp);
 
     const active: {[id: number]: IBuffData} = {};
@@ -197,7 +187,7 @@ export class EventPreprocessor {
     }
 
     for (const event of missing) {
-      const baseData = Buff.data[event.ability.guid]
+      const baseData = Buff.lookup(event.ability.guid);
       buffs.unshift({
         type: 'applybuff',
         timestamp: this.analysis.encounter.start - 1,
@@ -208,21 +198,9 @@ export class EventPreprocessor {
         read: false,
         merged: false
       });
-
-      // missing buffs might also be reflected in ActorStats, so update them.
-      this.updateActorStats(event);
     }
 
     return buffs;
-  }
-
-  private updateActorStats(event: IBuffData) {
-    const baseRating = this.analysis.actorInfo?.stats?.hasteRating || 0;
-    const buffData = Buff.data[event.ability.guid];
-
-    if (buffData.hasteRating > 0 && baseRating > buffData.hasteRating) {
-      this.analysis.actorInfo!.stats!.hasteRating -= buffData.hasteRating;
-    }
   }
 
   private foundMissing(event: IBuffData, missing: IBuffData[]) {
