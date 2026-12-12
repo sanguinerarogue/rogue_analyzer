@@ -18,7 +18,7 @@ export class LogSummary {
   constructor(public id: string, data: IEncountersResponse) {
     this.title = data.title;
     this.owner = data.owner;
-    this.url = `https://classic.warcraftlogs.com/reports/${id}`;
+    this.url = `https://forever.warcraftlogs.com/reports/${id}`;
 
     if (id.startsWith('a:')) {
       this.anon = true;

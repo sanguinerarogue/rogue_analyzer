@@ -18,8 +18,8 @@ import * as wcl from 'src/app/logs/interfaces';
 
 @Injectable({ providedIn: 'root' })
 export class LogsService {
-  private static API_KEY = '259b121232ec91e17f4d2b48300801be';
-  private static API_URL = 'https://classic.warcraftlogs.com/v1';
+  private static API_KEY = 'e4352951d03e9da9a1f6d89de81e130a';
+  private static API_URL = 'https://forever.warcraftlogs.com/v1';
   private static MAX_EVENT_REQUESTS = 10;
 
   public static TRACKED_CASTS = Object.keys(Spell.dataBySpellId)

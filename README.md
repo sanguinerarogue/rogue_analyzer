@@ -1,4 +1,7 @@
-# Wrath Shadow Priest Log Analyzer
+# WoW Forever Rogue Log Analyzer
+
+A Warcraft Logs analyzer for Rogues on WoW Forever. Scope and milestones: [docs/SCOPE.md](docs/SCOPE.md).
+It began as a copy of thewellnamed's Wrath Shadow Priest analyzer; the sections below still describe that app until M2.
 
 To build and run locally, you'll either need [Angular CLI](https://github.com/angular/angular-cli) (built with v14.2.2)
 or [Yarn](https://yarnpkg.com/). If you're familiar with ng-cli commands, you can use those.
@@ -13,7 +16,9 @@ or [Yarn](https://yarnpkg.com/). If you're familiar with ng-cli commands, you ca
 
 ### Live Site
 
-https://thewellnamed.github.io/shadow
+https://sanguinerarogue.github.io/rogue_analyzer/
+
+Each pull request is previewed at `https://sanguinerarogue.github.io/rogue_analyzer/pr-preview/pr-<number>/`.
 
 ### Gameplay Basics
 
