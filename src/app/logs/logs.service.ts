@@ -10,7 +10,7 @@ import { EncounterSummary } from 'src/app/logs/models/encounter-summary';
 import { LogSummary } from 'src/app/logs/models/log-summary';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { ICombatantData } from 'src/app/logs/interfaces';
-import { IFightData } from 'src/app/logs/models/fight-data';
+import { IFightData, IResourceSeries } from 'src/app/logs/models/fight-data';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 
 import * as wcl from 'src/app/logs/interfaces';
@@ -47,7 +47,7 @@ export class LogsService {
         return this.getFightData(log, actor, encounterId);
       }),
       map((data: IFightData) =>
-        new PlayerAnalysis(log, encounterId, playerId, new CombatantInfo(data.combatant), LogsService.encounterEvents(data)))
+        new PlayerAnalysis(log, encounterId, playerId, new CombatantInfo(data.combatant), LogsService.encounterEvents(data), data))
     );
   }
 
@@ -175,8 +175,9 @@ export class LogsService {
       fetch<wcl.IDebuffData>('debuffs', { hostility: 1 }),
       fetch<wcl.IEnergizeData>('summary', { sourceid: id, filter: 'type = "resourcechange"' }),
       fetch<wcl.IDeathData>('deaths', { hostility: 1 }),
+      this.getResourceSeries(log.id, encounter, id),
     ]).pipe(
-      map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths]) => {
+      map(([combatant, casts, damage, buffs, enemyDebuffs, energize, deaths, resourceSeries]) => {
         const data: IFightData = {
           logId: log.id,
           encounterId,
@@ -193,6 +194,7 @@ export class LogsService {
             lookup[`${death.targetID}:${death.targetInstance}`] = death.timestamp;
             return lookup;
           }, {} as IDeathLookup),
+          resourceSeries,
           truncated: [casts, damage, buffs, enemyDebuffs, energize, deaths].some((r) => r.truncated),
         };
 
@@ -203,6 +205,28 @@ export class LogsService {
         const message = typeof err === 'string' ? err : (err.error?.error || err.message);
         return throwError(() => `Error fetching fight data: ${message}`);
       })
+    );
+  }
+
+  /**
+   * Energy and combo point levels over the fight from the resources table. The event views only
+   * carry combo point gains; this table has the level itself. A failure here doesn't fail the fight:
+   * the scorecard shows "can't judge" for what needs it.
+   */
+  getResourceSeries(logId: string, encounter: EncounterSummary, playerId: number): Observable<IResourceSeries | undefined> {
+    const url = this.apiUrl(`report/tables/resources/${logId}`);
+    const series = (abilityid: number) =>
+      this.http.get<wcl.IResourcesTableResponse>(url, { params: this.makeParams(encounter, { sourceid: playerId, abilityid }) }).pipe(
+        map((response) => (response.series || []).find((s) => s.id === playerId)?.data || [])
+      );
+
+    // abilityid = 100 + WCL resource type
+    return combineLatest([
+      series(100 + wcl.ResourceType.ENERGY),
+      series(100 + wcl.ResourceType.COMBO_POINTS),
+    ]).pipe(
+      map(([energy, comboPoints]) => (energy.length || comboPoints.length) ? { energy, comboPoints } : undefined),
+      catchError(() => of(undefined))
     );
   }
 

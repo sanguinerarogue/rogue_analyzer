@@ -75,6 +75,14 @@ describe('LogsService', () => {
     ] });
     http.expectOne(byView('deaths') as any).flush({ events: [{ targetID: 50, targetInstance: 0, timestamp: 219000 }] });
 
+    // energy (103) and combo point (104) levels from the resources table
+    const tables = http.match((r) => r.url === `${API}/report/tables/resources/${LOG_ID}`);
+    expect(tables.map((r) => r.request.params.get('abilityid')).sort()).toEqual(['103', '104']);
+    for (const t of tables) {
+      const cp = t.request.params.get('abilityid') === '104';
+      t.flush({ series: [{ id: 13, name: 'Stabby', data: cp ? [[2000, 1]] : [[2000, 100], [3000, 55]] }] });
+    }
+
     castPage2.flush({ events: [{ type: 'cast', timestamp: 6000 }] });
     await new Promise((r) => setTimeout(r, 100));
 
@@ -86,5 +94,7 @@ describe('LogsService', () => {
     expect(result!.combatant?.talents?.length).toBe(3);
     expect(result!.deaths['50:0']).toBe(219000);
     expect(result!.truncated).toBe(false);
+    expect(result!.resourceSeries?.energy).toEqual([[2000, 100], [3000, 55]]);
+    expect(result!.resourceSeries?.comboPoints).toEqual([[2000, 1]]);
   });
 });

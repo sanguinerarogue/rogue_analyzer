@@ -6,6 +6,10 @@
 
 @if (!loading && !!analysis) {
   <section class="content">
+    @if (analysis.scorecard) {
+      <scorecard [scorecard]="analysis.scorecard" [targetName]="scorecardTarget"></scorecard>
+    }
+
     <form class="target-form" [formGroup]="form">
       <mat-form-field class="fill" appearance="outline">
         <mat-label>Filter by Target</mat-label>

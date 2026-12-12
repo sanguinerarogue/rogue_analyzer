@@ -25,8 +25,19 @@ export interface IFightData {
   energize: wcl.IEnergizeData[];
   /** Enemy deaths: key `<targetID>:<targetInstance>`, value = timestamp */
   deaths: { [key: string]: number };
+  /**
+   * Energy and combo point levels over the fight, from the Warcraft Logs resources table
+   * ([timestamp, amount] pairs). Unlike the cast snapshots, this has the combo point level too.
+   * Missing when the table couldn't be read.
+   */
+  resourceSeries?: IResourceSeries;
   /** True if any event list hit the request cap and may be cut short */
   truncated: boolean;
+}
+
+export interface IResourceSeries {
+  energy: [number, number][];
+  comboPoints: [number, number][];
 }
 
 export interface IResourcePoint {
