@@ -3,6 +3,8 @@ import { Report } from 'src/app/report/models/report';
 import { DamageType, ISpellData, Spell } from 'src/app/logs/models/spell-data';
 import { HitType, isFailedHit } from 'src/app/logs/models/hit-type.enum';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
+import { flagCasts } from 'src/app/report/analysis/cast-flags';
+import { SpellId } from 'src/app/logs/models/spell-id.enum';
 
 export class CastsAnalyzer {
   private static MAX_LATENCY = 1000; // ignore latency for gaps large enough to represent intentional movement
@@ -57,7 +59,18 @@ export class CastsAnalyzer {
       }
     }
 
+    this.flag();
     return new Report(this.analysis, this.casts);
+  }
+
+  /** Cast list flags (M4) */
+  private flag() {
+    const playerId = this.analysis.actor?.id;
+    const swings = (this.analysis.fightData?.damage ?? [])
+      .filter((d) => d.ability.guid === SpellId.MELEE && d.sourceID === playerId)
+      .map((d) => d.timestamp)
+      .sort((a, b) => a - b);
+    flagCasts(this.casts, { swings, end: this.analysis.encounter.end });
   }
 
   private setCastLatency(current: CastDetails, spellData: ISpellData, index: number) {
@@ -81,16 +94,16 @@ export class CastsAnalyzer {
     }
 
     const prev = prevData.onTarget;
-    const prevSpellData = Spell.get(prev.spellId);
 
     if (prev.lastDamageTimestamp && (current.castEnd - prev.lastDamageTimestamp <= CastsAnalyzer.MAX_ACTIVE_DOWNTIME)) {
       current.dotDowntime = Math.max((current.castEnd - prev.lastDamageTimestamp) / 1000, 0);
     }
 
-    const expectedEnd = prev.castEnd + (prevSpellData.maxDuration * 1000) + CastsAnalyzer.CLIP_LEEWAY;
-    if (prev.instances.length < spellData.maxDamageInstances && current.castEnd <= expectedEnd) {
+    // the previous cast's own length and ticks (Rupture's depend on the combo points it spent)
+    const expectedEnd = prev.castEnd + (prev.maxDuration * 1000) + CastsAnalyzer.CLIP_LEEWAY;
+    if (prev.instances.length < prev.maxInstances && current.castEnd <= expectedEnd) {
       current.clippedPreviousCast = true;
-      current.clippedTicks = spellData.maxDamageInstances - prev.instances.length;
+      current.clippedTicks = prev.maxInstances - prev.instances.length;
     }
   }
 

@@ -40,6 +40,16 @@ export interface IResourceSeries {
   comboPoints: [number, number][];
 }
 
+/** Level of a series just before `t` (points within `slackMs` before t are treated as caused by t). */
+export function levelBefore(series: [number, number][], t: number, slackMs = 25): number | undefined {
+  let level: number | undefined;
+  for (const [ts, v] of series) {
+    if (ts > t - slackMs) break;
+    level = v;
+  }
+  return level;
+}
+
 export interface IResourcePoint {
   timestamp: number;
   amount: number;

@@ -11,6 +11,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatExpansionModule } from '@angular/material/expansion';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 
 import { CastDetails } from 'src/app/report/models/cast-details';
 import { DamageType, ISpellData, Spell } from 'src/app/logs/models/spell-data';
@@ -20,6 +21,7 @@ import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import * as StatUtils from 'src/app/report/models/stat-utils';
 import { IBuffDetails } from 'src/app/logs/models/buff-data';
 import { abilityIconUrl } from 'src/app/logs/models/icons';
+import { FlagSeverity, ICastFlag } from 'src/app/report/analysis/cast-flags';
 
 @Component({
   selector: 'casts',
@@ -31,6 +33,7 @@ import { abilityIconUrl } from 'src/app/logs/models/icons';
     MatSelectModule,
     MatTooltipModule,
     MatExpansionModule,
+    MatCheckboxModule,
   ],
   templateUrl: './casts.component.html',
   styleUrls: ['./casts.component.scss'],
@@ -45,6 +48,8 @@ export class CastsComponent implements OnInit, OnChanges {
   visibleCasts!: CastDetails[];
   spellData: ISpellData|undefined;
   spellFilter = new UntypedFormControl();
+  flaggedOnly = new UntypedFormControl(false);
+  flaggedCount = 0;
   spells: { id: string; name: string }[] = [];
   spellNames!: { [id: string]: string };
 
@@ -134,14 +139,36 @@ export class CastsComponent implements OnInit, OnChanges {
   }
 
   hits(cast: CastDetails) {
-    const spellData = Spell.get(cast.spellId);
     let hits = cast.hits.toString();
 
     if (this.maxHits(cast)) {
-      return `${hits}/${spellData.maxDamageInstances}`;
+      return `${hits}/${cast.maxInstances}`;
     }
 
     return hits;
+  }
+
+  energyTooltip(cast: CastDetails) {
+    if (cast.energy === undefined) {
+      return 'not in the log';
+    }
+    const cost = cast.energyCost ? `, cost ${cast.energyCost}` : '';
+    return `${cast.energy}${cast.energyMax ? '/' + cast.energyMax : ''} when pressed${cost}`;
+  }
+
+  comboTooltip(cast: CastDetails) {
+    if (cast.comboPoints === undefined) {
+      return 'not in the log';
+    }
+    return cast.isFinisher ? `${cast.comboPoints} spent` : `${cast.comboPoints} before the cast`;
+  }
+
+  flagClass(flag: ICastFlag) {
+    switch (flag.severity) {
+      case FlagSeverity.WARNING: return 'flag-warning';
+      case FlagSeverity.NOTICE: return 'flag-notice';
+      default: return 'flag-info';
+    }
   }
 
   buffIcon(buff: IBuffDetails) {
@@ -161,17 +188,26 @@ export class CastsComponent implements OnInit, OnChanges {
     this.spellFilter.valueChanges.subscribe(() => {
       this.filterCasts();
     });
+    this.flaggedOnly.valueChanges.subscribe(() => {
+      this.filterCasts();
+    });
   }
 
   private filterCasts() {
     const filterValues = this.spellFilter.value;
 
+    let casts = this.casts;
     if (Array.isArray(filterValues) && filterValues.length > 0 && filterValues.length !== this.spells.length) {
       const spellIds = filterValues.map((v) => parseInt(v));
-      this.visibleCasts = this.casts.filter((c) => spellIds.includes(c.spellId));
-    } else {
-      this.visibleCasts = this.casts;
+      casts = casts.filter((c) => spellIds.includes(c.spellId));
     }
+
+    const flagged = (c: CastDetails) => c.flags.some((f) => f.severity > FlagSeverity.INFO);
+    this.flaggedCount = casts.filter(flagged).length;
+    if (this.flaggedOnly.value) {
+      casts = casts.filter(flagged);
+    }
+    this.visibleCasts = casts;
 
     this.changeDetectorRef.detectChanges();
   }

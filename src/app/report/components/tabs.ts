@@ -2,7 +2,7 @@ import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { TimelineSummary } from 'src/app/report/summary/timeline.summary';
 import { BaseSummary } from 'src/app/report/summary/base.summary';
 
-// The Shadow Priest per-spell tabs were removed in M2. Rogue views (scorecard, cast list) come in M3/M4.
+// The Shadow Priest per-spell tabs were removed in M2. The cast list (M4) is the one tab: every cast in order.
 export enum Tab {
   Timeline = 0
 }
@@ -10,7 +10,7 @@ export enum Tab {
 export const TabDefinitions: ITabDefinition[] = [
   // Tab.Timeline
   {
-    label: 'Timeline',
+    label: 'Cast list',
     spellId: SpellId.NONE,
     summaryType: TimelineSummary
   }

@@ -4,6 +4,8 @@ import { IAbilityData } from 'src/app/logs/interfaces';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { IBuffDetails } from 'src/app/logs/models/buff-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
+import { ComboPointRole, DamageType, Spell } from 'src/app/logs/models/spell-data';
+import type { ICastFlag } from 'src/app/report/analysis/cast-flags';
 
 const FAILED_LABELS: {[hitType: number]: string} = {
   [HitType.MISS]: 'Miss',
@@ -57,6 +59,24 @@ export class CastDetails {
 
   gcd = 0;
 
+  // --- Resources (M4) ---
+  /** Energy when pressed, from the cast event (undefined if the log has none). */
+  energy?: number;
+  /** Energy the cast cost, from the cast event. */
+  energyCost?: number;
+  /** Energy cap at the time, from the cast event. */
+  energyMax?: number;
+  /** Combo points just before the cast: the points a finisher spends. */
+  comboPoints?: number;
+
+  /** Damage instances this cast should deal (DoTs: ticks, from combo points spent for Rupture). */
+  maxInstances = 0;
+  /** How long this cast's damage can last, in seconds (0 = unbounded). */
+  maxDuration = 0;
+
+  /** Things worth a look in the cast list (M4), most severe first. */
+  flags: ICastFlag[] = [];
+
   private _summaryBuffs!: IBuffDetails[];
   private _detailBuffs!: IBuffDetails[];
 
@@ -78,6 +98,32 @@ export class CastDetails {
     this.buffs = params.buffs;
     this.attackPower = params.attackPower;
     this.gcd = params.gcd;
+
+    const data = Spell.get(params.spellId);
+    this.maxInstances = data?.maxDamageInstances ?? 0;
+    this.maxDuration = data?.maxDuration ?? 0;
+  }
+
+  /**
+   * Record combo points before the cast. For DoT finishers whose length scales with combo points (Rupture),
+   * this also sets the ticks and duration expected from this cast.
+   */
+  setComboPoints(points: number | undefined) {
+    this.comboPoints = points;
+    const data = Spell.get(this.spellId);
+    if (data?.damageType === DamageType.DOT && data.ticksPerComboPoint) {
+      const ticks = Spell.dotTicks(data, points);
+      this.maxInstances = ticks;
+      this.maxDuration = ticks * data.baseTickTime;
+    }
+  }
+
+  get isFinisher() {
+    return Spell.get(this.spellId)?.role === ComboPointRole.FINISHER;
+  }
+
+  get isBuilder() {
+    return Spell.get(this.spellId)?.role === ComboPointRole.BUILDER;
   }
 
   setInstances(instances: DamageInstance[]) {

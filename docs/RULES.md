@@ -40,6 +40,28 @@ player did the most damage to; add phases are not split out (see `docs/SCOPE.md`
 When the log doesn't have what a check needs (for example no energy or combo point levels), the tile says
 "can't judge" instead of grading.
 
+## Cast list flags (M4)
+
+Every cast in the list shows the energy it was pressed at (from the cast event; Forever's snapshot can read a little
+below the cost because of unlogged regen) and its combo points: points spent for a finisher (from the cast event),
+points before the cast for anything else (from the resources table; a gain logged up to 25 ms before a cast counts as
+caused by it). Flags are plain facts, not the sim comparison (that is M5). The status bar takes the worst flag's colour.
+Thresholds live in `CAST_FLAG_RULES` (`src/app/report/analysis/cast-flags.ts`); change both together.
+
+| Flag | Colour | Rule |
+|---|---|---|
+| Builder at 5 CP | warning | A builder that awards combo points by itself (not Shank) pressed at 5 combo points. Same rule as the scorecard |
+| Clipped | warning | A DoT refreshed on the same target before its last tick (Rupture's length is 3 + combo points ticks, 2 s apart) |
+| Finisher at N CP | notice | Eviscerate, Rupture or Death Mark used below 5 combo points (Slice and Dice, Expose Armor, Kidney Shot are left out) |
+| Energy capped | notice | Pressed at the energy cap (not the opener, nor within 2 s after Thistle Tea). Regen was being lost |
+| Missing ticks | notice | A DoT that dealt fewer ticks than expected, and wasn't clipped or cut short by the target dying |
+| Miss / Dodge / Parry … | notice | The cast did no damage |
+| N s gap, no melee | notice | 5 s or more to the next GCD cast, and no auto-attacks for at least half of it (out of range or moving) |
+| N s gap | info | 5 s or more to the next GCD cast with auto-attacks going (pooling or a choice); not counted as flagged |
+
+The Shadow Priest analyzer's "delay after the GCD" thresholds no longer colour casts: a Rogue waits on energy, so a
+delay alone isn't a mistake. The delay is still shown in a cast's details.
+
 ## The owner's extra checks
 
 None yet. Add them here as they come up, with the rule, where it comes from, and the milestone that implements it.

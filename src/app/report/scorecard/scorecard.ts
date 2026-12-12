@@ -1,11 +1,13 @@
 import * as wcl from 'src/app/logs/interfaces';
 import { ResourceType } from 'src/app/logs/interfaces';
-import { auraUptimes, IFightData } from 'src/app/logs/models/fight-data';
+import { auraUptimes, IFightData, levelBefore } from 'src/app/logs/models/fight-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
 import { Buff } from 'src/app/logs/models/buff-data';
 import { Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { OnUseTrinkets } from 'src/app/logs/models/on-use-trinkets.generated';
+
+export { levelBefore };
 
 /**
  * M3 fight scorecard: headline numbers for one Rogue in one fight, each graded good / okay / poor.
@@ -303,16 +305,6 @@ function energyAtCap(ctx: IContext): IScoreItem {
 }
 
 // --- Combo points wasted ------------------------------------------------------------------------
-
-/** Level of a series just before `t` (points within `slackMs` before t are treated as caused by t). */
-export function levelBefore(series: [number, number][], t: number, slackMs = 25): number | undefined {
-  let level: number | undefined;
-  for (const [ts, v] of series) {
-    if (ts > t - slackMs) break;
-    level = v;
-  }
-  return level;
-}
 
 function comboPointsWasted(ctx: IContext): IScoreItem {
   const base = { key: 'combo', label: 'Combo points wasted' };
