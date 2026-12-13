@@ -54,6 +54,7 @@ export enum SpellId {
   // Racials and consumables (not in the sim's rogue spell data)
   BERSERKING = 26297,
   BLOOD_FURY = 20572,
+  EUREKA = 1259812, // gnome racial (WoWSims Forever: 8 s, 2 min cooldown, -10% energy cost, +10% direct damage)
   THISTLE_TEA = 9512, // "Restore Energy"
 
   // Engineering explosives (off the GCD)

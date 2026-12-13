@@ -31,8 +31,8 @@ export interface ISimComparison {
   /** Matched only with the 1 s tolerance */
   withinTolerance?: boolean;
   /**
-   * Differ only because a long cooldown was ready (the sim presses it first): with those cooldowns set aside, the
-   * cast matches the rest of the rotation.
+   * Differ only because a deferrable cooldown was ready (the sim presses it first): with it set aside, the cast matches
+   * the rest of the rotation. Only on the first such cast of each ready window.
    */
   heldCooldowns?: string[];
 }
@@ -40,9 +40,18 @@ export interface ISimComparison {
 export const SIM_RULES = {
   /** Same decision within this many seconds counts as a match (docs/SCOPE.md: energy ticks, reaction time) */
   toleranceSec: 1,
-  /** Cooldowns at least this long (s) count as "held" when the only difference is that one of them was ready */
-  heldCooldownSec: 60,
 };
+
+/**
+ * Cooldowns a player may hold for another target or a later moment (the owner, 2026-12-13): Vanish (and with it the
+ * Garrote it opens), Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, and the racials. They're always set aside
+ * when judging other casts; the first cast of each ready window where the rotation would use one is flagged once.
+ * Trinkets aren't listed: the rotation only uses them through "autocast other cooldowns", which is never judged.
+ */
+export const DEFERRABLE: number[] = [
+  SpellId.VANISH, SpellId.ADRENALINE_RUSH, SpellId.BLADE_FLURRY, SpellId.COLD_BLOOD, SpellId.PREPARATION,
+  SpellId.BLOOD_FURY, SpellId.BERSERKING, SpellId.EUREKA,
+];
 
 /** Casts that aren't part of a damage rotation; pressing them isn't judged (the owner, 2026-12-12). */
 const UTILITY = [
@@ -69,10 +78,12 @@ export function compareWithSim(casts: CastDetails[], data: IFightData, bossIds: 
     comboPoints: c.comboPoints,
   })), bossIds);
 
-  casts.forEach((cast, i) => cast.sim = judge(cast, i, timeline, rotation));
+  const flagged = new Map<string, number>();
+  casts.forEach((cast, i) => cast.sim = judge(cast, i, timeline, rotation, flagged));
 }
 
-function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotation: AplEvaluator): ISimComparison {
+function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotation: AplEvaluator,
+               flagged: Map<string, number>): ISimComparison {
   const data = Spell.get(cast.spellId);
   if (data?.unresolved) {
     return { verdict: SimVerdict.NOT_JUDGED, reason: 'Unresolved: not in the Rogue spell table, so not judged.', alsoUsed: [] };
@@ -101,14 +112,51 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
     return { d: now, shift: 0 };
   };
 
-  const first = decide([]);
-  const now = first.d;
+  // The owner's deferrable cooldowns (Vanish, Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, racials) are
+  // always set aside, except the one pressed now: a player may save them for another target or a later moment.
+  const deferred = DEFERRABLE.filter((id) => spellFamily(id) !== pressed);
+  const full = decide([]).d;
+  const rest = decide(deferred);
+  const now = rest.d;
+
+  // Deferrable cooldowns the full rotation would use now. Each is flagged once per ready window.
+  const wanted = full.kind === 'cast' ? [...full.alsoUsed, full.spellId!] : full.alsoUsed;
+  // A stealth-only press (Garrote, Ambush…) shows the player was already stealthed: Vanish wasn't being held.
+  const fromStealth = timeline.stateAt(index).needsStealth(cast.castId);
+  const heldNow = [...new Set(wanted.filter((id) => deferred.some((d) => spellFamily(d) === spellFamily(id)))
+    .map((id) => spellFamily(id)))].filter((fam) => !(fromStealth && fam === spellFamily(SpellId.VANISH)));
+  const flagNow: string[] = [];
+  const heldText: string[] = [];
+  for (const fam of heldNow) {
+    const id = wanted.find((w) => spellFamily(w) === fam)!;
+    const window = timeline.readyWindow(id, index);
+    const key = `${fam}@${window}`;
+    if (window === undefined) continue;
+    if (!flagged.has(key)) {
+      flagged.set(key, cast.castStart);
+      flagNow.push(spellName(id));
+      const r = full.alsoUsedRows?.find((u) => u.spellId === id);
+      heldText.push(r ? `row ${r.row}: ${r.condition}` : `row ${full.row}: ${full.condition}`);
+    }
+  }
+  const heldReason = flagNow.length ?
+    `${flagNow.join(' and ')} ready: the sim would use ${flagNow.length > 1 ? 'them' : 'it'} now ` +
+    `(${flagNow.length > 1 ? flagNow.map((n, i) => `${n}: ${heldText[i]}`).join('; ') : heldText[0]}). ` +
+    `Flagged once until used; the rest of the fight is judged with ${flagNow.length > 1 ? 'them' : 'it'} set aside.` : '';
+
   if (isPressed(now)) {
-    return first.shift === 0 ?
+    if (flagNow.length) {
+      return {
+        verdict: SimVerdict.DIFFER, wantedId: Spell.get(wantedHeld(full, flagNow))?.mainId, wantedName: flagNow[0],
+        row: now.row, alsoUsed: [], heldCooldowns: flagNow,
+        reason: `${heldReason} Apart from that, ${cast.name} matches the rotation (row ${now.row}).`,
+      };
+    }
+    return rest.shift === 0 ?
       { verdict: SimVerdict.MATCH, row: now.row, reason: `Rotation row ${now.row}: ${now.condition}.`, alsoUsed: names(now) } :
       {
         verdict: SimVerdict.MATCH, row: now.row, withinTolerance: true, alsoUsed: names(now),
-        reason: `The sim makes this press ${tol} s ${first.shift < 0 ? 'earlier' : 'later'} (row ${now.row}: ${now.condition}).`,
+        reason: `The sim makes this press ${tol} s ${rest.shift < 0 ? 'earlier' : 'later'} (row ${now.row}: ${now.condition}).`,
       };
   }
 
@@ -118,39 +166,33 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
 
   const also = names(now);
   const before = also.length ? ` after ${also.join(', ')}` : '';
+  const extra = heldReason ? ` ${heldReason}` : '';
+  if (now.kind === 'wait' && heldNow.length && !also.length && now.reason === 'no row of the rotation fires') {
+    // The rotation leans on the held cooldown here (e.g. Hemorrhage waits for a Garrote from Vanish): with it set
+    // aside nothing fires, so there's nothing to compare the press with.
+    const heldNames = heldNow.map((fam) => spellName(wanted.find((w) => spellFamily(w) === fam)!));
+    return {
+      verdict: SimVerdict.CANT_JUDGE, alsoUsed: [],
+      reason: `Can't judge: with ${heldNames.join(' and ')} set aside, no row of the rotation fires.${extra}`,
+    };
+  }
   if (now.kind === 'wait') {
     return {
       verdict: SimVerdict.DIFFER, wantedName: 'Wait', alsoUsed: also,
-      reason: `The sim would wait here${before}: ${now.reason}.`,
+      reason: `The sim would wait here${before}: ${now.reason}.${extra}`,
     };
   }
 
-  const wanted = now.spellId!;
-  const result: ISimComparison = {
-    verdict: SimVerdict.DIFFER, wantedId: Spell.get(wanted)?.mainId ?? wanted, wantedName: spellName(wanted), row: now.row,
-    alsoUsed: also, reason: `The sim would press ${spellName(wanted)}${before} (row ${now.row}: ${now.condition}).`,
+  const wantedId = now.spellId!;
+  return {
+    verdict: SimVerdict.DIFFER, wantedId: Spell.get(wantedId)?.mainId ?? wantedId, wantedName: spellName(wantedId),
+    row: now.row, alsoUsed: also,
+    reason: `The sim would press ${spellName(wantedId)}${before} (row ${now.row}: ${now.condition}).${extra}`,
   };
-
-  // A long cooldown that was ready (Adrenaline Rush, or Vanish for Garrote) makes every cast differ until it is
-  // pressed. Set those aside and see whether the cast matches the rest of the rotation.
-  const held: number[] = [];
-  let rest = now;
-  while (rest.kind === 'cast' && !isPressed(rest) && held.length < 4) {
-    const cooldowns = [rest.spellId!, ...rest.alsoUsed]
-      .filter((id) => timeline.cooldown(id) >= SIM_RULES.heldCooldownSec && !held.includes(id));
-    if (cooldowns.length === 0) break;
-    held.push(...cooldowns);
-    rest = decide(held).d;
-  }
-  if (held.length > 0) {
-    const heldNames = [...new Set(held.map(spellName))];
-    if (isPressed(rest)) {
-      result.heldCooldowns = heldNames;
-      result.reason = `${heldNames.join(' and ')} ready: the sim would use ${heldNames.length > 1 ? 'them' : 'it'} first ` +
-        `(row ${now.row}: ${now.condition}). Apart from that, ${cast.name} matches the rotation (row ${rest.row}).`;
-    } else if (rest.kind === 'cast' && spellFamily(rest.spellId!) !== spellFamily(wanted)) {
-      result.reason += ` Setting ${heldNames.join(' and ')} aside, it would press ${spellName(rest.spellId!)} (row ${rest.row}).`;
-    }
-  }
-  return result;
 }
+
+function wantedHeld(full: IAplDecision, names: string[]): number {
+  const ids = full.kind === 'cast' ? [...full.alsoUsed, full.spellId!] : full.alsoUsed;
+  return ids.find((id) => spellName(id) === names[0]) ?? ids[0];
+}
+

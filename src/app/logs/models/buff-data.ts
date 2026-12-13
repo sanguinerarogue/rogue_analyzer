@@ -86,6 +86,7 @@ export class Buff {
     // Racials and consumables
     [AuraId.BERSERKING]: buff({ rankIds: [20554, 26296], duration: 10, trigger: BuffTrigger.ON_USE, summaryIcon: true }),
     [AuraId.BLOOD_FURY]: buff({ duration: 15, trigger: BuffTrigger.ON_USE, summaryIcon: true }),
+    [AuraId.EUREKA]: buff({ duration: 8, trigger: BuffTrigger.ON_USE, summaryIcon: true }),
     [AuraId.HOLY_STRENGTH]: buff({ duration: 15, summaryIcon: true }),
 
     // --- Debuffs the Rogue puts on enemies ---

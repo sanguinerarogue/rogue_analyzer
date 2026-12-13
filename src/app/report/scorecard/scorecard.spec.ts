@@ -165,6 +165,15 @@ describe('buildScorecard', () => {
     expect(card.cooldowns[2].grade).toBe(Grade.POOR);
   });
 
+  it('grades Slice and Dice only for builds with Improved Slice and Dice', () => {
+    const ea = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130446, rank: 2 }] } as any }), [BOSS]);
+    const snd = ea.items.find((i) => i.key === 'snd')!;
+    expect(snd.grade).toBe(Grade.INFO);
+    expect(snd.detail).toContain('no Improved Slice and Dice');
+    const isnd = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130468, rank: 2 }] } as any }), [BOSS]);
+    expect(isnd.items.find((i) => i.key === 'snd')!.grade).toBe(Grade.GOOD);
+  });
+
   it('lists a talent cooldown that was never pressed when the talents have it (M5)', () => {
     const withTalents = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130453, rank: 1 }] } as any }), [BOSS]);
     expect(withTalents.cooldowns.map((c) => c.label)).toContain('Adrenaline Rush');

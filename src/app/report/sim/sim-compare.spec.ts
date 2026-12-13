@@ -108,11 +108,20 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     expect(sim.wantedName).toBe('Sinister Strike');
   });
 
-  it('wants Cold Blood and Eviscerate at 5 combo points', () => {
+  it('wants Eviscerate at 5 combo points, and flags the ready Cold Blood once', () => {
     const sim = at(6000).sim!;
     expect(sim.verdict).toBe(SimVerdict.DIFFER);
     expect(sim.wantedName).toBe('Eviscerate');
-    expect(sim.alsoUsed).toEqual(['Cold Blood']);
+    expect(sim.alsoUsed).toEqual([]); // Cold Blood is set aside (deferrable)
+    expect(sim.reason).toContain('Cold Blood ready');
+    expect(sim.reason).toContain('Flagged once');
+  });
+
+  it('flags each held cooldown only once while it stays ready', () => {
+    for (const name of ['Cold Blood', 'Adrenaline Rush']) {
+      const mentions = casts.filter((c) => c.sim?.reason.includes(`${name} ready`) || c.sim?.reason.includes(`${name} and`));
+      expect(mentions.length).toBe(1);
+    }
   });
 
   it('says when a cast differs only because a long cooldown was held', () => {
@@ -150,5 +159,50 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     const verdicts = noTalents.map((c) => c.sim?.verdict);
     expect(verdicts).toContain(SimVerdict.CANT_JUDGE);
     expect(verdicts).not.toContain(SimVerdict.DIFFER);
+  });
+});
+
+describe('Held cooldowns and Eureka! (the owner, 2026-12-13)', () => {
+  it('does not pool energy for Eureka! (gnome racial) after it was used', () => {
+    const casts = analyze({
+      casts: [
+        cast(1100, 13750, 'Adrenaline Rush', 100, 0),
+        cast(1150, 1259812, 'Eureka!', 100, 0),
+        cast(2200, 11294, 'Sinister Strike', 60, 45),
+        cast(3200, 11294, 'Sinister Strike', 55, 45),
+        cast(4200, 11294, 'Sinister Strike', 50, 45),
+      ],
+      resourceSeries: { energy: [], comboPoints: [[1000, 0], [2210, 1], [3210, 2], [4210, 3]] },
+    }).report.casts;
+    expect(casts.find((c) => c.name === 'Eureka!')?.sim?.verdict).toBe(SimVerdict.NOT_JUDGED);
+    const verdicts = casts.filter((c) => c.name === 'Sinister Strike').map((c) => c.sim?.wantedName);
+    expect(verdicts).not.toContain('Wait');
+  });
+
+  it('flags a ready Vanish once, then judges the rest of the casts with it set aside', () => {
+    const casts = analyze({
+      casts: [
+        cast(1300, 1329549, 'Shank', 70, 5),
+        cast(2300, 11294, 'Sinister Strike', 80, 45),
+        cast(3300, 11294, 'Sinister Strike', 80, 45),
+        cast(4300, 11294, 'Sinister Strike', 80, 45),
+      ],
+      resourceSeries: { energy: [], comboPoints: [[1000, 0], [2310, 1], [3310, 2], [4310, 3]] },
+    }).report.casts;
+    const vanish = casts.filter((c) => c.sim?.reason.includes('Vanish ready'));
+    expect(vanish.length).toBe(1);
+    expect(vanish[0].sim?.reason).toContain('row 4');
+    expect(casts.filter((c) => c.sim?.wantedName === 'Garrote')).toEqual([]);
+  });
+
+  it('turns on "Use Expose Armor" when the player casts Expose Armor', () => {
+    const base = [
+      cast(1300, 1329549, 'Shank', 70, 5),
+      cast(2300, 11294, 'Sinister Strike', 80, 45),
+    ];
+    const ea = cast(4300, 11198, 'Expose Armor', 60, 25, 5);
+    const resourceSeries = { energy: [], comboPoints: [[1000, 0], [2310, 1], [3000, 5], [4310, 0]] as [number, number][] };
+    const withEa = analyze({ casts: [...base, ea], resourceSeries }).report.casts;
+    expect(withEa.find((c) => c.castStart === 4300)?.sim?.verdict).toBe(SimVerdict.MATCH);
   });
 });

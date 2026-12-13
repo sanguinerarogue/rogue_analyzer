@@ -77,6 +77,8 @@ export interface ISimState {
   aura(spellId: number, onTarget: boolean): IAuraState;
   /** The spell an item's use casts, if the player has it */
   itemSpell(itemId: number): number | undefined;
+  /** Rotation toggles set from the fight instead of the file (e.g. "Use Expose Armor" when the player casts it) */
+  variableOverrides?: Map<string, boolean>;
   spellName(spellId: number): string;
   /** Same ability, any rank */
   sameSpell(a: number, b: number): boolean;
@@ -94,6 +96,8 @@ export interface IAplDecision {
   condition?: string;
   /** Off-GCD spells the sim would use first, in order */
   alsoUsed: number[];
+  /** The row (and its readable condition) that used each off-GCD spell, same order as `alsoUsed` */
+  alsoUsedRows?: { spellId: number; row: number; condition: string }[];
   /** Why the answer is "unknown" or "wait" */
   reason?: string;
 }
@@ -153,9 +157,13 @@ export class AplEvaluator {
   decide(state: ISimState): IAplDecision {
     const run = new Run(this, state);
     const rows = this.rotation.priorityList.filter((r) => !r.hide);
+    const alsoUsedRows: { spellId: number; row: number; condition: string }[] = [];
     for (let i = 0; i < rows.length; i++) {
       const used = run.alsoUsed.length;
       const outcome = run.action(rows[i].action);
+      for (const spellId of run.alsoUsed.slice(used)) {
+        alsoUsedRows.push({ spellId, row: i + 1, condition: describe(rows[i].action.condition, state) });
+      }
       if (!outcome && run.alsoUsed.length > used) {
         i = -1; // an off-GCD spell was used: like the sim, look at the list again from the top
         continue;
@@ -165,10 +173,11 @@ export class AplEvaluator {
           row: i + 1,
           condition: outcome.condition ?? describe(rows[i].action.condition, state),
           alsoUsed: run.alsoUsed,
+          alsoUsedRows,
         });
       }
     }
-    return { kind: 'wait', alsoUsed: run.alsoUsed, reason: 'no row of the rotation fires' };
+    return { kind: 'wait', alsoUsed: run.alsoUsed, alsoUsedRows, reason: 'no row of the rotation fires' };
   }
 
   group(name: string) {
@@ -388,8 +397,9 @@ class Run {
       case 'variableRef': {
         const name = arg.name;
         if (!this.memo.has(name)) {
+          const override = this.s.variableOverrides?.get(name);
           const def = this.apl.variable(name);
-          this.memo.set(name, def ? this.value(def) : unknown(`variable "${name}"`));
+          this.memo.set(name, override !== undefined ? override : def ? this.value(def) : unknown(`variable "${name}"`));
         }
         return this.memo.get(name)!;
       }

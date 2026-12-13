@@ -227,6 +227,8 @@ export class Spell {
       gcd: false
     }),
     [SpellId.BLOOD_FURY]: data({ name: 'Blood Fury', damageType: DamageType.NONE, cooldown: 120, gcd: false }),
+    // Gnome racial; cooldown from WoWSims Forever's spell data (sim/core/spelldata, 1259812: CooldownMs 120000)
+    [SpellId.EUREKA]: data({ name: 'Eureka!', damageType: DamageType.NONE, cooldown: 120, gcd: false }),
     [SpellId.THISTLE_TEA]: data({ name: 'Thistle Tea', damageType: DamageType.NONE, cooldown: 60, gcd: false }),
 
     // --- Engineering ---
