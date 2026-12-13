@@ -86,7 +86,7 @@ export class CastsAnalyzer {
     if (!data) {
       return;
     }
-    compareWithSim(this.casts, data, this.analysis.bossIds);
+    compareWithSim(this.casts, data, this.analysis.bossIds, this.analysis.rules);
   }
 
   private setCastLatency(current: CastDetails, spellData: ISpellData, index: number) {

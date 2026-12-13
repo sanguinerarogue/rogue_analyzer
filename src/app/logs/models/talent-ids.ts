@@ -69,6 +69,14 @@ export const WCL_TALENT_ENTRY_TO_SPELL: { [entryId: number]: number } = {
   137864: 1316709, // Death Mark
 };
 
+/** Talent trees, as talent spell ids (same order as the table above). The build is the tree with the most points. */
+export type TalentTree = 'assassination' | 'combat' | 'subtlety';
+export const TALENT_TREES: Record<TalentTree, number[]> = {
+  assassination: [13741, 14144, 14138, 14156, 14168, 14165, 14983, 1329256, 14128, 16513, 14177, 14113, 14179, 1329328, 14174, 14186, 399956],
+  combat: [14162, 13732, 13712, 1224716, 13713, 13705, 13743, 13742, 14251, 1329265, 13754, 1310711, 30919, 18427, 13715, 13877, 13960, 1329284, 13750],
+  subtlety: [13983, 13958, 14057, 14082, 13975, 14079, 1224782, 13976, 14183, 14171, 13981, 14278, 1310728, 30894, 14185, 16511, 1329286, 1316709],
+};
+
 /** Every talent spell id WoWSims Forever knows for the Rogue. */
 export const ROGUE_TALENT_SPELL_IDS = new Set(Object.values(WCL_TALENT_ENTRY_TO_SPELL));
 

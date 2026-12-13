@@ -4,8 +4,26 @@ The WoWSims Forever rotation file (`notes/wowsims/rogue-default.apl.json`) is th
 press (M5). This file lists everything that sits **on top** of it: the owner's own checks, Rogue Handbook
 (wowrogue.gg) rules, and the thresholds the scorecard grades with.
 
-Started in M3. Change a threshold here and in `SCORECARD_RULES` (`src/app/report/scorecard/scorecard.ts`) in
-the same PR.
+Started in M3. Change a threshold here and in the code in the same PR: `SCORECARD_RULES`
+(`src/app/report/scorecard/scorecard.ts`) for most tiles, the rule layers (below) for Slice and Dice, Rupture and
+Garrote and for every special case.
+
+## Rule layers
+
+Every special case lives in one file, `src/app/report/rules/fight-rules.ts`, as a list of layers. A layer says when
+it applies (from the log only) and what it changes: rotation variables, cooldowns that may be held, casts that aren't
+judged, and how scorecard tiles are graded. Layers apply in this order, a later one winning; the ones that applied
+are listed under the scorecard.
+
+| Layer | When | What changes |
+|---|---|---|
+| Base | always | Held cooldowns: Vanish, Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, racials. Utility casts not judged (Blind, Distract, Evasion, Feint, Gouge, Kick, Sap, Sprint, Stealth, Redirect, Kidney Shot, Cheap Shot). Slice and Dice ≥ 90% / 80%, Rupture ≥ 85% / 70%, Garrote shown, not graded |
+| Expose Armor duty | the player casts Expose Armor | Rotation's "Use Expose Armor" on (the owner, 2026-12-13) |
+| No Improved Slice and Dice | talents in the log, without Improved Slice and Dice | Slice and Dice uptime not graded (the owner, 2026-12-13) |
+| Subtlety | most talent points in Subtlety | Slice and Dice optional: the rotation's Slice and Dice row is off ("At or Below SnD Clipping Threshold" forced false), Slice and Dice casts not judged, uptime not graded. Garrote uptime graded ≥ 85% / 70% and always shown (the owner, 2026-12-13; thresholds Claude's pick, same as Rupture) |
+| Boss | encounter id | None yet (boss-specific rules are in Later in `docs/SCOPE.md`) |
+
+To add a special case, add a layer; don't add an `if` to the sim comparison or the scorecard.
 
 ## Fight scorecard (M3)
 
@@ -14,14 +32,14 @@ player did the most damage to; add phases are not split out (see `docs/SCOPE.md`
 
 | Check | Good | Okay | Poor | How it's measured |
 |---|---|---|---|---|
-| Slice and Dice uptime | ≥ 90% | ≥ 80% | below | Buff on the player. Graded only when the log's talents include Improved Slice and Dice; the rotation only keeps it up with the talent, so other builds (e.g. Improved Expose Armor) see it ungraded (the owner, 2026-12-13) |
+| Slice and Dice uptime | ≥ 90% | ≥ 80% | below | Buff on the player. Not graded without Improved Slice and Dice, or for Subtlety (rule layers) |
 | Parried auto-attacks | 0 | ≤ 2 | more | Auto-attack swings with a parry result: standing in front of the target |
 | Melee uptime | ≥ 95% | ≥ 90% | below | Auto-attack swings (any outcome). A gap longer than 2.5× the usual spacing between swings (and at least 2 s) is downtime, less one usual spacing |
 | Energy wasted at the cap | ≤ 2% of the fight at the cap | ≤ 5% | above | Energy level from the Warcraft Logs resources table; regen assumed 10/s (20/s in Adrenaline Rush). Shown as an estimate (≈): Forever has energy gains the log doesn't record, so real waste can be higher. Capped energy gains (e.g. Thistle Tea) are added |
 | Combo points wasted | ≤ 2% of builders | ≤ 5% | above | Builders (spells that award combo points; not Shank) pressed at 5 combo points, from the combo point level in the resources table |
 | Cooldowns used / possible | every use | one short (when 2+ possible) | more | Possible = 1 + fight length ÷ cooldown, pressed on cooldown from the pull |
 | Rupture uptime | ≥ 85% | ≥ 70% | below | On the boss; only when Rupture was pressed |
-| Garrote uptime | – | – | – | On the boss; shown, not graded (stealth only) |
+| Garrote uptime | ≥ 85% (Subtlety) | ≥ 70% | below | On the boss. Graded and always shown for Subtlety; for other builds shown only when pressed, not graded (stealth only) |
 | Death Mark uptime | ≥ 90% of best possible | ≥ 75% | below | On the boss; best possible = 6 s ÷ 10 s cooldown = 60% |
 | Poison uptime (Deadly, Occult, Wound) | ≥ 90% and 5 stacks ≥ 80% of the fight | ≥ 75% and ≥ 60% | below | On the boss; the worse of the two decides. Instant Poison hits are counted, not graded. No poison at all is Poor |
 

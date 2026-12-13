@@ -66,6 +66,9 @@ from a second build.
   fixes come first. A first version costed each deviation as the average damage per cast of the wanted ability minus
   the pressed one, but that doesn't hold: a wrong press delays the skipped ability's damage rather than swapping it
   1:1. The work is kept on the `m6-biggest-losses` branch (closed PR #9) for when a better method is found.
+- **Boss-specific rules** (suggested 2026-12-13, not yet agreed): a boss layer per encounter in
+  `src/app/report/rules/fight-rules.ts` (e.g. Well of Sorrow's Power Overwhelming). The slot is ready; each boss
+  rule needs the owner's wording first.
 - Energy and combo point timeline graph with casts and sim markers
 - Cast counts vs. a real sim run for the player's gear, talents and fight length
 - Whole-raid view: the scorecard across every boss in a report
@@ -125,6 +128,11 @@ test log of its own):
 3. **Damage lost**: average damage per cast from the same fight; tabled with Biggest losses (see Later).
 4. **Add phases**: judged like the rest of the fight.
 5. **Held cooldowns** (2026-12-13): flagged once per ready window, never on every cast (see Version 1 item 2).
+6. **Subtlety** (2026-12-13): Slice and Dice is optional (not judged, not graded); Garrote uptime, kept up from stealth
+   and Ghostly Strike, is a graded key metric. Subtlety = most talent points in the Subtlety tree.
+7. **Rule layers** (2026-12-13): every special case on top of the rotation file and the scorecard defaults lives in
+   `src/app/report/rules/fight-rules.ts` as a data layer (base, what the log shows, build, boss), listed in
+   `docs/RULES.md`. Boss-specific rules are added there as boss layers once agreed (see Later).
 
 ## Test logs
 

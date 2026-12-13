@@ -12,6 +12,7 @@ import { CombatantInfo } from 'src/app/logs/models/combatant-info';
 import { EventPreprocessor } from 'src/app/report/analysis/event-preprocessor';
 import { IFightData } from 'src/app/logs/models/fight-data';
 import { buildScorecard, IScorecard } from 'src/app/report/scorecard/scorecard';
+import { defaultRules, fightFacts, fightRules, IFightRules } from 'src/app/report/rules/fight-rules';
 
 export class PlayerAnalysis {
   public log: LogSummary;
@@ -26,6 +27,7 @@ export class PlayerAnalysis {
   public fightData?: IFightData;
 
   private _scorecard?: IScorecard;
+  private _rules?: IFightRules;
 
   private _rawEvents: IEncounterEvents;
 
@@ -60,9 +62,15 @@ export class PlayerAnalysis {
     if (!this._scorecard && this.fightData) {
       const held = (this.report?.casts ?? []).flatMap((c) =>
         (c.sim?.heldCooldowns ?? []).map((name) => ({ name, timestamp: c.castStart })));
-      this._scorecard = buildScorecard(this.fightData, this.bossIds, held);
+      this._scorecard = buildScorecard(this.fightData, this.bossIds, held, this.rules);
     }
     return this._scorecard;
+  }
+
+  /** Rule layers that apply to this player in this fight (src/app/report/rules/fight-rules.ts) */
+  get rules(): IFightRules {
+    this._rules ??= this.fightData ? fightRules(fightFacts(this.fightData, this.encounter?.boss)) : defaultRules();
+    return this._rules;
   }
 
   /** Boss actors in this fight */

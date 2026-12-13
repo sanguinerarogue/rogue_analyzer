@@ -5,6 +5,7 @@ import { Spell } from 'src/app/logs/models/spell-data';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { AplEvaluator, IAplDecision, IAplRotation } from 'src/app/report/sim/apl-evaluator';
 import { FightTimeline, spellFamily, spellName } from 'src/app/report/sim/fight-timeline';
+import { defaultRules, IFightRules } from 'src/app/report/rules/fight-rules';
 
 /**
  * Sim comparison (M5, docs/SCOPE.md version 1 item 2): at every on-GCD cast, rebuild the fight state and ask the
@@ -42,23 +43,6 @@ export const SIM_RULES = {
   toleranceSec: 1,
 };
 
-/**
- * Cooldowns a player may hold for another target or a later moment (the owner, 2026-12-13): Vanish (and with it the
- * Garrote it opens), Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, and the racials. They're always set aside
- * when judging other casts; the first cast of each ready window where the rotation would use one is flagged once.
- * Trinkets aren't listed: the rotation only uses them through "autocast other cooldowns", which is never judged.
- */
-export const DEFERRABLE: number[] = [
-  SpellId.VANISH, SpellId.ADRENALINE_RUSH, SpellId.BLADE_FLURRY, SpellId.COLD_BLOOD, SpellId.PREPARATION,
-  SpellId.BLOOD_FURY, SpellId.BERSERKING, SpellId.EUREKA,
-];
-
-/** Casts that aren't part of a damage rotation; pressing them isn't judged (the owner, 2026-12-12). */
-const UTILITY = [
-  SpellId.BLIND, SpellId.DISTRACT, SpellId.EVASION, SpellId.FEINT, SpellId.GOUGE, SpellId.KICK, SpellId.SAP,
-  SpellId.SPRINT, SpellId.STEALTH, SpellId.REDIRECT, SpellId.KIDNEY_SHOT, SpellId.CHEAP_SHOT,
-];
-
 let evaluator: AplEvaluator | undefined;
 export function defaultEvaluator() {
   evaluator ??= new AplEvaluator(apl as unknown as IAplRotation);
@@ -67,7 +51,7 @@ export function defaultEvaluator() {
 
 /** Set `sim` on every cast. Casts must be in time order. */
 export function compareWithSim(casts: CastDetails[], data: IFightData, bossIds: number[],
-                               rotation: AplEvaluator = defaultEvaluator()) {
+                               rules: IFightRules = defaultRules(), rotation: AplEvaluator = defaultEvaluator()) {
   const timeline = new FightTimeline(data, casts.map((c) => ({
     castId: c.castId,
     timestamp: c.castStart,
@@ -76,13 +60,13 @@ export function compareWithSim(casts: CastDetails[], data: IFightData, bossIds: 
     energy: c.energy,
     energyMax: c.energyMax,
     comboPoints: c.comboPoints,
-  })), bossIds);
+  })), bossIds, rules.variables);
 
   const flagged = new Map<string, number>();
-  casts.forEach((cast, i) => cast.sim = judge(cast, i, timeline, rotation, flagged));
+  casts.forEach((cast, i) => cast.sim = judge(cast, i, timeline, rotation, rules, flagged));
 }
 
-function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotation: AplEvaluator,
+function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotation: AplEvaluator, rules: IFightRules,
                flagged: Map<string, number>): ISimComparison {
   const data = Spell.get(cast.spellId);
   if (data?.unresolved) {
@@ -91,11 +75,12 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
   if (!data?.gcd) {
     return { verdict: SimVerdict.NOT_JUDGED, reason: 'Off the global cooldown: not part of the GCD comparison.', alsoUsed: [] };
   }
-  if (UTILITY.includes(cast.spellId)) {
-    return { verdict: SimVerdict.NOT_JUDGED, reason: 'Utility, not part of the damage rotation.', alsoUsed: [] };
+  const pressed = spellFamily(cast.castId);
+  const notJudged = rules.notJudged.get(pressed);
+  if (notJudged) {
+    return { verdict: SimVerdict.NOT_JUDGED, reason: notJudged, alsoUsed: [] };
   }
 
-  const pressed = spellFamily(cast.castId);
   const cost = cast.energyCost ?? 0;
   const tol = SIM_RULES.toleranceSec;
   const names = (d: IAplDecision) => d.alsoUsed.map(spellName);
@@ -114,7 +99,7 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
 
   // The owner's deferrable cooldowns (Vanish, Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, racials) are
   // always set aside, except the one pressed now: a player may save them for another target or a later moment.
-  const deferred = DEFERRABLE.filter((id) => spellFamily(id) !== pressed);
+  const deferred = rules.deferrable.filter((id) => spellFamily(id) !== pressed);
   const full = decide([]).d;
   const rest = decide(deferred);
   const now = rest.d;
