@@ -194,4 +194,15 @@ describe('Held cooldowns and Eureka! (the owner, 2026-12-13)', () => {
     expect(vanish[0].sim?.reason).toContain('row 4');
     expect(casts.filter((c) => c.sim?.wantedName === 'Garrote')).toEqual([]);
   });
+
+  it('turns on "Use Expose Armor" when the player casts Expose Armor', () => {
+    const base = [
+      cast(1300, 1329549, 'Shank', 70, 5),
+      cast(2300, 11294, 'Sinister Strike', 80, 45),
+    ];
+    const ea = cast(4300, 11198, 'Expose Armor', 60, 25, 5);
+    const resourceSeries = { energy: [], comboPoints: [[1000, 0], [2310, 1], [3000, 5], [4310, 0]] as [number, number][] };
+    const withEa = analyze({ casts: [...base, ea], resourceSeries }).report.casts;
+    expect(withEa.find((c) => c.castStart === 4300)?.sim?.verdict).toBe(SimVerdict.MATCH);
+  });
 });

@@ -14,7 +14,7 @@ player did the most damage to; add phases are not split out (see `docs/SCOPE.md`
 
 | Check | Good | Okay | Poor | How it's measured |
 |---|---|---|---|---|
-| Slice and Dice uptime | ≥ 90% | ≥ 80% | below | Buff on the player |
+| Slice and Dice uptime | ≥ 90% | ≥ 80% | below | Buff on the player. Graded only when the log's talents include Improved Slice and Dice; the rotation only keeps it up with the talent, so other builds (e.g. Improved Expose Armor) see it ungraded (the owner, 2026-12-13) |
 | Parried auto-attacks | 0 | ≤ 2 | more | Auto-attack swings with a parry result: standing in front of the target |
 | Melee uptime | ≥ 95% | ≥ 90% | below | Auto-attack swings (any outcome). A gap longer than 2.5× the usual spacing between swings (and at least 2 s) is downtime, less one usual spacing |
 | Energy wasted at the cap | ≤ 2% of the fight at the cap | ≤ 5% | above | Energy level from the Warcraft Logs resources table; regen assumed 10/s (20/s in Adrenaline Rush). Shown as an estimate (≈): Forever has energy gains the log doesn't record, so real waste can be higher. Capped energy gains (e.g. Thistle Tea) are added |
@@ -84,7 +84,7 @@ the tolerance is in `SIM_RULES`.
 | Can't judge | A row that comes before the answer depends on something the log can't tell (talents missing, energy missing, a timer only known as "at least N s" near the row's threshold). Never counted as a mistake |
 | Situation | Energy from the cast event (at least the pressed spell's cost: Forever's snapshot reads a little low); combo points as in the cast list; buffs, DoTs and debuffs from the log on the cast's target (or the last target hit); cooldowns from the player's own casts (Preparation resets them), ready at the pull; fight time left from the real kill time |
 | Aura time left | Exact when the log shows the aura falling off. When it was refreshed first: Slice and Dice lasts (6 + 3 × points) × (1 + 15% per Improved Slice and Dice point), Rupture (3 + points) × 2 s, Garrote 18 s; anything else is only known as a lower bound |
-| Assumptions | The Rogue stands behind the target (the sim's default; parried auto-attacks are flagged instead, see the cast list flags). Racials and Thistle Tea count as known only if used in the fight; Eureka! (gnome) has a 2 min cooldown and an 8 s buff (WoWSims Forever spell data). Energy costs are the costs seen in the fight's own casts. The rotation's toggles keep their file values (Use Backstab, Use Expose Armor and stealth openers off; Use Vanish for Damage on) |
+| Assumptions | The Rogue stands behind the target (the sim's default; parried auto-attacks are flagged instead, see the cast list flags). Racials and Thistle Tea count as known only if used in the fight; Eureka! (gnome) has a 2 min cooldown and an 8 s buff (WoWSims Forever spell data). Energy costs are the costs seen in the fight's own casts. The rotation's toggles keep their file values (Use Backstab and stealth openers off; Use Vanish for Damage on), except Use Expose Armor, which is on when the player casts Expose Armor in the fight (the owner, 2026-12-13) |
 
 ## The owner's extra checks
 

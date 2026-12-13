@@ -77,6 +77,8 @@ export interface ISimState {
   aura(spellId: number, onTarget: boolean): IAuraState;
   /** The spell an item's use casts, if the player has it */
   itemSpell(itemId: number): number | undefined;
+  /** Rotation toggles set from the fight instead of the file (e.g. "Use Expose Armor" when the player casts it) */
+  variableOverrides?: Map<string, boolean>;
   spellName(spellId: number): string;
   /** Same ability, any rank */
   sameSpell(a: number, b: number): boolean;
@@ -395,8 +397,9 @@ class Run {
       case 'variableRef': {
         const name = arg.name;
         if (!this.memo.has(name)) {
+          const override = this.s.variableOverrides?.get(name);
           const def = this.apl.variable(name);
-          this.memo.set(name, def ? this.value(def) : unknown(`variable "${name}"`));
+          this.memo.set(name, override !== undefined ? override : def ? this.value(def) : unknown(`variable "${name}"`));
         }
         return this.memo.get(name)!;
       }

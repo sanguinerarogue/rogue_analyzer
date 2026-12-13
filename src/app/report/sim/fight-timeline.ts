@@ -148,6 +148,7 @@ export class FightTimeline {
         return id !== undefined && this.usedFamilies.has(spellFamily(id)) ? id : undefined;
       },
       spellName: (id) => spellName(id),
+      variableOverrides: this.variableOverrides,
       sameSpell: (a, b) => spellFamily(a) === spellFamily(b),
     };
   }
@@ -168,6 +169,14 @@ export class FightTimeline {
     const r = RANK_OF.get(id);
     if (r) return Math.max(r.cooldownMs, r.categoryCooldownMs) / 1000;
     return Spell.get(id)?.cooldown ?? 0;
+  }
+
+  /**
+   * Rotation toggles read from the fight: a player who casts Expose Armor is on Expose Armor duty, so the rotation's
+   * "Use Expose Armor" is on for them (the owner, 2026-12-13).
+   */
+  get variableOverrides(): Map<string, boolean> {
+    return new Map(this.usedFamilies.has('ExposeArmor') ? [['Use Expose Armor', true]] : []);
   }
 
   /**

@@ -172,18 +172,26 @@ function bossDeath(data: IFightData, targetId?: number): number | undefined {
 
 // --- Slice and Dice -----------------------------------------------------------------------------
 
+/** Improved Slice and Dice talent spell id (the rotation's Slice and Dice row needs it) */
+const IMPROVED_SLICE_AND_DICE = 14165;
+
 function sliceAndDice(ctx: IContext): IScoreItem {
   const ids = auraIds(AuraId.SLICE_AND_DICE);
   const events = ctx.data.buffs.filter((e) => ids.includes(e.ability.guid) && e.targetID === ctx.data.playerId);
   const up = auraUptimes(events, ctx.start, ctx.end)[0];
   const uptime = up ? up.uptime / ctx.duration : 0;
   const casts = ctx.casts.filter((c) => spellIds(SpellId.SLICE_AND_DICE).includes(c.ability.guid)).length;
+  const detail = up ? `${casts} cast${casts === 1 ? '' : 's'}` : 'never applied';
+  // The rotation only keeps Slice and Dice up with Improved Slice and Dice (the owner, 2026-12-13): builds without
+  // the talent (e.g. Improved Expose Armor instead) aren't graded on it.
+  const talents = talentRanks(ctx.data.combatant)?.ranks;
+  const withoutTalent = talents !== undefined && (talents.get(IMPROVED_SLICE_AND_DICE) ?? 0) === 0;
   return {
     key: 'snd',
     label: 'Slice and Dice uptime',
     value: pct(uptime),
-    detail: up ? `${casts} cast${casts === 1 ? '' : 's'}` : 'never applied',
-    grade: grade(uptime, SCORECARD_RULES.sliceAndDiceUptime),
+    detail: withoutTalent ? `${detail}; no Improved Slice and Dice, so not graded` : detail,
+    grade: withoutTalent ? Grade.INFO : grade(uptime, SCORECARD_RULES.sliceAndDiceUptime),
   };
 }
 
