@@ -94,6 +94,8 @@ export interface IAplDecision {
   condition?: string;
   /** Off-GCD spells the sim would use first, in order */
   alsoUsed: number[];
+  /** The row (and its readable condition) that used each off-GCD spell, same order as `alsoUsed` */
+  alsoUsedRows?: { spellId: number; row: number; condition: string }[];
   /** Why the answer is "unknown" or "wait" */
   reason?: string;
 }
@@ -153,9 +155,13 @@ export class AplEvaluator {
   decide(state: ISimState): IAplDecision {
     const run = new Run(this, state);
     const rows = this.rotation.priorityList.filter((r) => !r.hide);
+    const alsoUsedRows: { spellId: number; row: number; condition: string }[] = [];
     for (let i = 0; i < rows.length; i++) {
       const used = run.alsoUsed.length;
       const outcome = run.action(rows[i].action);
+      for (const spellId of run.alsoUsed.slice(used)) {
+        alsoUsedRows.push({ spellId, row: i + 1, condition: describe(rows[i].action.condition, state) });
+      }
       if (!outcome && run.alsoUsed.length > used) {
         i = -1; // an off-GCD spell was used: like the sim, look at the list again from the top
         continue;
@@ -165,10 +171,11 @@ export class AplEvaluator {
           row: i + 1,
           condition: outcome.condition ?? describe(rows[i].action.condition, state),
           alsoUsed: run.alsoUsed,
+          alsoUsedRows,
         });
       }
     }
-    return { kind: 'wait', alsoUsed: run.alsoUsed, reason: 'no row of the rotation fires' };
+    return { kind: 'wait', alsoUsed: run.alsoUsed, alsoUsedRows, reason: 'no row of the rotation fires' };
   }
 
   group(name: string) {

@@ -170,6 +170,23 @@ export class FightTimeline {
     return Spell.get(id)?.cooldown ?? 0;
   }
 
+  /**
+   * Identifies the cooldown's current ready window before cast `index`: the time of the player's last use (or of a
+   * Preparation that reset it since), -1 when unused since the pull. Undefined while it is on cooldown.
+   */
+  readyWindow(id: number, index: number): number | undefined {
+    const t = this.casts[index].timestamp;
+    if (this.timeToReady(id, t, t) > 0) return undefined;
+    const fam = spellFamily(id);
+    let last = -1;
+    for (const c of this.castTimes.get(fam) ?? []) {
+      if (c >= t) break;
+      last = c;
+    }
+    const prep = fam === 'Preparation' ? undefined : this.preparations.filter((p) => p > last && p < t).pop();
+    return prep ?? last;
+  }
+
   /** Seconds until the spell is off cooldown at `t`, from the player's casts before `cutoff`. */
   private timeToReady(id: number, t: number, cutoff: number): number {
     const cd = this.cooldown(id);

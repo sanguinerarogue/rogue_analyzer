@@ -65,7 +65,8 @@ describe('Rupture length from combo points (M2 shortcut fixed in M4)', () => {
     expect(rupture.maxInstances).toBe(6);
     expect(rupture.maxDuration).toBe(12);
     expect(rupture.hits).toBe(6);
-    expect(rupture.flags.map((f) => f.kind)).toEqual([FlagKind.LOW_COMBO_FINISHER]);
+    // No talents in this log, so the sim can't judge it, and the low-point flag only shows when the sim disagrees.
+    expect(rupture.flags.map((f) => f.kind)).toEqual([]);
   });
 
   it('does not take the next Rupture\'s ticks into a short one', () => {

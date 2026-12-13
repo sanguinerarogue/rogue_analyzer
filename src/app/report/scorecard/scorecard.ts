@@ -458,6 +458,7 @@ export const SCORECARD_COOLDOWNS: ICooldownDef[] = [
   { id: SpellId.PREMEDITATION, talent: 14183 },
   { id: SpellId.BLOOD_FURY },
   { id: SpellId.BERSERKING },
+  { id: SpellId.EUREKA },
 ];
 
 /** Uses that fit in the fight if pressed on cooldown from the pull */

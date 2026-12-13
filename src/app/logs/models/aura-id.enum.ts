@@ -22,6 +22,7 @@ export enum AuraId {
   // Racials and consumables
   BERSERKING = 26297,
   BLOOD_FURY = 20572,
+  EUREKA = 1259812,          // gnome racial
   HOLY_STRENGTH = 20007,     // log (Crusader)
 
   // --- Debuffs the Rogue puts on enemies ---
