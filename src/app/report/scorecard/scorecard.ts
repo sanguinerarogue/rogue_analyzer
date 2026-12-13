@@ -1,5 +1,6 @@
 import * as wcl from 'src/app/logs/interfaces';
 import { talentRanks } from 'src/app/logs/models/talent-ids';
+import { defaultRules, IFightRules } from 'src/app/report/rules/fight-rules';
 import { ResourceType } from 'src/app/logs/interfaces';
 import { auraUptimes, IFightData, levelBefore } from 'src/app/logs/models/fight-data';
 import { AuraId } from 'src/app/logs/models/aura-id.enum';
@@ -43,13 +44,15 @@ export interface IScorecard {
   primaryTargetId?: number;
   /** Seconds the scorecard covers (pull to boss death or fight end) */
   durationSeconds: number;
+  /** Rule layers that applied to this fight beyond the defaults, one sentence each */
+  rules: string[];
 }
 
 /** Higher is better unless `lowerIsBetter`. Values are fractions (0.9 = 90%) unless noted. */
 interface IThreshold { good: number; okay: number; lowerIsBetter?: boolean }
 
 export const SCORECARD_RULES = {
-  sliceAndDiceUptime: { good: 0.90, okay: 0.80 },
+  // Slice and Dice, Rupture and Garrote thresholds are in the rule layers (src/app/report/rules/fight-rules.ts).
   meleeUptime: { good: 0.95, okay: 0.90 },
   /** Parried auto-attacks (count): attacks from behind can't be parried, so any parry means standing in front */
   parriedMelee: { good: 0, okay: 2, lowerIsBetter: true },
@@ -57,7 +60,6 @@ export const SCORECARD_RULES = {
   energyCapTime: { good: 0.02, okay: 0.05, lowerIsBetter: true },
   /** Share of builders pressed at 5 combo points */
   comboPointsWasted: { good: 0.02, okay: 0.05, lowerIsBetter: true },
-  ruptureUptime: { good: 0.85, okay: 0.70 },
   /** Death Mark: share of its best possible uptime (6s debuff on a 10s cooldown = 60%) */
   deathMarkUptime: { good: 0.90, okay: 0.75 },
   poisonUptime: { good: 0.90, okay: 0.75 },
@@ -108,6 +110,7 @@ interface IContext {
   duration: number;
   primaryTargetId?: number;
   casts: wcl.ICastData[];
+  rules: IFightRules;
 }
 
 /**
@@ -115,7 +118,8 @@ interface IContext {
  * @param data everything read for the fight (LogsService.getFightData)
  * @param bossIds enemy actors of type "Boss" in the fight; the one the player hit hardest is the primary target
  */
-export function buildScorecard(data: IFightData, bossIds: number[], held: IHeldCooldown[] = []): IScorecard {
+export function buildScorecard(data: IFightData, bossIds: number[], held: IHeldCooldown[] = [],
+                               rules: IFightRules = defaultRules()): IScorecard {
   const primaryTargetId = primaryTarget(data, bossIds);
   const start = data.start;
   const end = bossDeath(data, primaryTargetId) ?? data.end;
@@ -126,6 +130,7 @@ export function buildScorecard(data: IFightData, bossIds: number[], held: IHeldC
     duration: Math.max(1, end - start),
     primaryTargetId,
     casts: data.casts.filter((c) => c.type === 'cast' && c.sourceID === data.playerId && c.timestamp >= start && c.timestamp <= end),
+    rules,
   };
 
   const items = [
@@ -144,6 +149,7 @@ export function buildScorecard(data: IFightData, bossIds: number[], held: IHeldC
     cooldowns: cooldowns(ctx),
     primaryTargetId,
     durationSeconds: Math.round(ctx.duration / 1000),
+    rules: rules.applied.map((l) => l.why),
   };
 }
 
@@ -173,26 +179,25 @@ function bossDeath(data: IFightData, targetId?: number): number | undefined {
 
 // --- Slice and Dice -----------------------------------------------------------------------------
 
-/** Improved Slice and Dice talent spell id (the rotation's Slice and Dice row needs it) */
-const IMPROVED_SLICE_AND_DICE = 14165;
-
 function sliceAndDice(ctx: IContext): IScoreItem {
   const ids = auraIds(AuraId.SLICE_AND_DICE);
   const events = ctx.data.buffs.filter((e) => ids.includes(e.ability.guid) && e.targetID === ctx.data.playerId);
   const up = auraUptimes(events, ctx.start, ctx.end)[0];
   const uptime = up ? up.uptime / ctx.duration : 0;
   const casts = ctx.casts.filter((c) => spellIds(SpellId.SLICE_AND_DICE).includes(c.ability.guid)).length;
-  const detail = up ? `${casts} cast${casts === 1 ? '' : 's'}` : 'never applied';
-  // The rotation only keeps Slice and Dice up with Improved Slice and Dice (the owner, 2026-12-13): builds without
-  // the talent (e.g. Improved Expose Armor instead) aren't graded on it.
-  const talents = talentRanks(ctx.data.combatant)?.ranks;
-  const withoutTalent = talents !== undefined && (talents.get(IMPROVED_SLICE_AND_DICE) ?? 0) === 0;
+  return ruleItem(ctx, 'snd', 'Slice and Dice uptime', uptime, up ? `${casts} cast${casts === 1 ? '' : 's'}` : 'never applied');
+}
+
+/**
+ * A tile graded by its rule (src/app/report/rules/fight-rules.ts): thresholds, or shown ungraded with the rule's why.
+ */
+function ruleItem(ctx: IContext, key: string, label: string, share: number, detail: string): IScoreItem {
+  const rule = ctx.rules.tiles.get(key) ?? {};
+  const graded = rule.graded !== false && rule.good !== undefined && rule.okay !== undefined;
+  const why = rule.why ? `${detail}; ${rule.why}` : detail;
   return {
-    key: 'snd',
-    label: 'Slice and Dice uptime',
-    value: pct(uptime),
-    detail: withoutTalent ? `${detail}; no Improved Slice and Dice, so not graded` : detail,
-    grade: withoutTalent ? Grade.INFO : grade(uptime, SCORECARD_RULES.sliceAndDiceUptime),
+    key, label, value: pct(share), detail: why,
+    grade: graded ? grade(share, { good: rule.good!, okay: rule.okay! }) : Grade.INFO,
   };
 }
 
@@ -367,14 +372,10 @@ function dots(ctx: IContext): IScoreItem[] {
   const items: IScoreItem[] = [];
 
   if (used(SpellId.RUPTURE)) {
-    const uptime = debuffUptime(ctx, auraIds(AuraId.RUPTURE)) ?? 0;
-    items.push({ key: 'rupture', label: 'Rupture uptime', value: pct(uptime), detail: 'on the boss',
-      grade: grade(uptime, SCORECARD_RULES.ruptureUptime) });
+    items.push(ruleItem(ctx, 'rupture', 'Rupture uptime', debuffUptime(ctx, auraIds(AuraId.RUPTURE)) ?? 0, 'on the boss'));
   }
-  if (used(SpellId.GARROTE)) {
-    const uptime = debuffUptime(ctx, auraIds(AuraId.GARROTE)) ?? 0;
-    items.push({ key: 'garrote', label: 'Garrote uptime', value: pct(uptime),
-      detail: 'on the boss; only from stealth, so not graded', grade: Grade.INFO });
+  if (used(SpellId.GARROTE) || ctx.rules.tiles.get('garrote')?.always) {
+    items.push(ruleItem(ctx, 'garrote', 'Garrote uptime', debuffUptime(ctx, auraIds(AuraId.GARROTE)) ?? 0, 'on the boss'));
   }
   if (used(SpellId.DEATH_MARK)) {
     const uptime = debuffUptime(ctx, auraIds(AuraId.DEATH_MARK)) ?? 0;

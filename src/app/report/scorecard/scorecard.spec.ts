@@ -5,6 +5,7 @@ import {
   buildScorecard, energyCap, Grade, grade, levelBefore, meleeDowntime, possibleUses, primaryTarget, SCORECARD_RULES,
   stackProfile
 } from 'src/app/report/scorecard/scorecard';
+import { fightFacts, fightRules } from 'src/app/report/rules/fight-rules';
 
 const PLAYER = 13, BOSS = 49, TOTEM = 54, START = 0, END = 100000;
 
@@ -29,9 +30,10 @@ const debuff = (type: string, timestamp: number, guid: number, name: string, sta
 
 describe('grade', () => {
   it('grades higher-is-better and lower-is-better thresholds', () => {
-    expect(grade(0.95, SCORECARD_RULES.sliceAndDiceUptime)).toBe(Grade.GOOD);
-    expect(grade(0.85, SCORECARD_RULES.sliceAndDiceUptime)).toBe(Grade.OKAY);
-    expect(grade(0.5, SCORECARD_RULES.sliceAndDiceUptime)).toBe(Grade.POOR);
+    const snd = { good: 0.90, okay: 0.80 };
+    expect(grade(0.95, snd)).toBe(Grade.GOOD);
+    expect(grade(0.85, snd)).toBe(Grade.OKAY);
+    expect(grade(0.5, snd)).toBe(Grade.POOR);
     expect(grade(0.01, SCORECARD_RULES.energyCapTime)).toBe(Grade.GOOD);
     expect(grade(0.04, SCORECARD_RULES.energyCapTime)).toBe(Grade.OKAY);
     expect(grade(0.2, SCORECARD_RULES.energyCapTime)).toBe(Grade.POOR);
@@ -166,12 +168,27 @@ describe('buildScorecard', () => {
   });
 
   it('grades Slice and Dice only for builds with Improved Slice and Dice', () => {
-    const ea = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130446, rank: 2 }] } as any }), [BOSS]);
+    const card = (d: IFightData) => buildScorecard(d, [BOSS], [], fightRules(fightFacts(d)));
+    const ea = card(fight({ ...data, combatant: { talentTree: [{ id: 130446, rank: 2 }] } as any }));
     const snd = ea.items.find((i) => i.key === 'snd')!;
     expect(snd.grade).toBe(Grade.INFO);
     expect(snd.detail).toContain('no Improved Slice and Dice');
-    const isnd = buildScorecard(fight({ ...data, combatant: { talentTree: [{ id: 130468, rank: 2 }] } as any }), [BOSS]);
+    const isnd = card(fight({ ...data, combatant: { talentTree: [{ id: 130468, rank: 2 }] } as any }));
     expect(isnd.items.find((i) => i.key === 'snd')!.grade).toBe(Grade.GOOD);
+  });
+
+  it('makes Slice and Dice optional and grades Garrote for Subtlety (the owner, 2026-12-13)', () => {
+    // Improved Slice and Dice 2 (Assassination) + Ghostly Strike, Hemorrhage, Death Mark, Premeditation (Subtlety)
+    const sub = fight({ ...data, combatant: { talentTree: [
+      { id: 130468, rank: 2 }, { id: 130483, rank: 1 }, { id: 130477, rank: 1 }, { id: 137864, rank: 1 }, { id: 130472, rank: 1 },
+    ] } as any });
+    const card = buildScorecard(sub, [BOSS], [], fightRules(fightFacts(sub)));
+    const snd = card.items.find((i) => i.key === 'snd')!;
+    expect(snd.grade).toBe(Grade.INFO);
+    expect(snd.detail).toContain('optional for Subtlety');
+    const garrote = card.items.find((i) => i.key === 'garrote')!;
+    expect(garrote.grade).toBe(Grade.POOR); // never applied, but key for Subtlety
+    expect(card.rules.some((r) => r.startsWith('Subtlety'))).toBe(true);
   });
 
   it('lists a talent cooldown that was never pressed when the talents have it (M5)', () => {

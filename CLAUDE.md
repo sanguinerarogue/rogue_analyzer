@@ -62,6 +62,10 @@ WoWSims Forever spell data) and the priest-only code is gone.
   value type in a WoWSims update shows up as "can't judge", so add it to `apl-evaluator.ts`. Talent ids in Forever logs
   are Warcraft Logs talent entries, mapped to talent spell ids in `src/app/logs/models/talent-ids.ts`. Rules in
   `docs/RULES.md` ("Sim comparison").
+- Rule layers: every special case on top of the rotation file and the scorecard defaults (held cooldowns, utility casts,
+  Expose Armor duty, Slice and Dice grading, Subtlety, later boss rules) is a data layer in
+  `src/app/report/rules/fight-rules.ts`, applied per fight (`PlayerAnalysis.rules`) and passed to `compareWithSim` and
+  `buildScorecard`. Add a layer rather than an `if` in the sim or scorecard code; list it in `docs/RULES.md`.
 - `LogsService.getFightData` (M1) reads everything for one Rogue in one fight, by player id and
   unfiltered by spell tables (`src/app/logs/models/fight-data.ts` has the helpers). The data check
   page at `#/check/<report>/<player>/<fight>` shows what was read; use it to verify fetch changes.
