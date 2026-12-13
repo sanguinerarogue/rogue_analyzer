@@ -121,8 +121,10 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
 
   // Deferrable cooldowns the full rotation would use now. Each is flagged once per ready window.
   const wanted = full.kind === 'cast' ? [...full.alsoUsed, full.spellId!] : full.alsoUsed;
+  // A stealth-only press (Garrote, Ambush…) shows the player was already stealthed: Vanish wasn't being held.
+  const fromStealth = timeline.stateAt(index).needsStealth(cast.castId);
   const heldNow = [...new Set(wanted.filter((id) => deferred.some((d) => spellFamily(d) === spellFamily(id)))
-    .map((id) => spellFamily(id)))];
+    .map((id) => spellFamily(id)))].filter((fam) => !(fromStealth && fam === spellFamily(SpellId.VANISH)));
   const flagNow: string[] = [];
   const heldText: string[] = [];
   for (const fam of heldNow) {
@@ -134,13 +136,13 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
       flagged.set(key, cast.castStart);
       flagNow.push(spellName(id));
       const r = full.alsoUsedRows?.find((u) => u.spellId === id);
-      heldText.push(r ? `${spellName(id)} (row ${r.row}: ${r.condition})` :
-        `${spellName(id)} (row ${full.row}: ${full.condition})`);
+      heldText.push(r ? `row ${r.row}: ${r.condition}` : `row ${full.row}: ${full.condition}`);
     }
   }
   const heldReason = flagNow.length ?
-    `${flagNow.join(' and ')} ready: the sim would use ${flagNow.length > 1 ? 'them' : 'it'} now, ` +
-    `${heldText.join('; ')}. Flagged once until used; the rest of the fight is judged with it set aside.` : '';
+    `${flagNow.join(' and ')} ready: the sim would use ${flagNow.length > 1 ? 'them' : 'it'} now ` +
+    `(${flagNow.length > 1 ? flagNow.map((n, i) => `${n}: ${heldText[i]}`).join('; ') : heldText[0]}). ` +
+    `Flagged once until used; the rest of the fight is judged with ${flagNow.length > 1 ? 'them' : 'it'} set aside.` : '';
 
   if (isPressed(now)) {
     if (flagNow.length) {
