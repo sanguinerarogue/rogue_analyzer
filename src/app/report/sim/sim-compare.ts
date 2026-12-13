@@ -167,6 +167,15 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
   const also = names(now);
   const before = also.length ? ` after ${also.join(', ')}` : '';
   const extra = heldReason ? ` ${heldReason}` : '';
+  if (now.kind === 'wait' && heldNow.length && !also.length && now.reason === 'no row of the rotation fires') {
+    // The rotation leans on the held cooldown here (e.g. Hemorrhage waits for a Garrote from Vanish): with it set
+    // aside nothing fires, so there's nothing to compare the press with.
+    const heldNames = heldNow.map((fam) => spellName(wanted.find((w) => spellFamily(w) === fam)!));
+    return {
+      verdict: SimVerdict.CANT_JUDGE, alsoUsed: [],
+      reason: `Can't judge: with ${heldNames.join(' and ')} set aside, no row of the rotation fires.${extra}`,
+    };
+  }
   if (now.kind === 'wait') {
     return {
       verdict: SimVerdict.DIFFER, wantedName: 'Wait', alsoUsed: also,
