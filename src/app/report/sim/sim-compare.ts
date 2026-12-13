@@ -31,8 +31,8 @@ export interface ISimComparison {
   /** Matched only with the 1 s tolerance */
   withinTolerance?: boolean;
   /**
-   * Differ only because a deferrable cooldown was ready (the sim presses it first): with it set aside, the cast matches
-   * the rest of the rotation. Only on the first such cast of each ready window.
+   * Deferrable cooldowns that were ready and that the rotation would have used here (the first cast of each ready
+   * window only). The verdict itself is the rest of the rotation's, with them set aside; the scorecard lists them once.
    */
   heldCooldowns?: string[];
 }
@@ -140,45 +140,40 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
     }
   }
   const heldReason = flagNow.length ?
-    `${flagNow.join(' and ')} ready: the sim would use ${flagNow.length > 1 ? 'them' : 'it'} now ` +
+    `${flagNow.join(' and ')} ready: the sim would use ${flagNow.length > 1 ? 'them' : 'it'} here ` +
     `(${flagNow.length > 1 ? flagNow.map((n, i) => `${n}: ${heldText[i]}`).join('; ') : heldText[0]}). ` +
-    `Flagged once until used; the rest of the fight is judged with ${flagNow.length > 1 ? 'them' : 'it'} set aside.` : '';
+    `Held, so noted once on the scorecard; this cast and the rest of the fight are judged with ` +
+    `${flagNow.length > 1 ? 'them' : 'it'} set aside.` : '';
+  const held = flagNow.length ? { heldCooldowns: flagNow } : {};
+  const extra = heldReason ? ` ${heldReason}` : '';
 
   if (isPressed(now)) {
-    if (flagNow.length) {
-      return {
-        verdict: SimVerdict.DIFFER, wantedId: Spell.get(wantedHeld(full, flagNow))?.mainId, wantedName: flagNow[0],
-        row: now.row, alsoUsed: [], heldCooldowns: flagNow,
-        reason: `${heldReason} Apart from that, ${cast.name} matches the rotation (row ${now.row}).`,
-      };
-    }
     return rest.shift === 0 ?
-      { verdict: SimVerdict.MATCH, row: now.row, reason: `Rotation row ${now.row}: ${now.condition}.`, alsoUsed: names(now) } :
+      { verdict: SimVerdict.MATCH, row: now.row, reason: `Rotation row ${now.row}: ${now.condition}.${extra}`, alsoUsed: names(now), ...held } :
       {
-        verdict: SimVerdict.MATCH, row: now.row, withinTolerance: true, alsoUsed: names(now),
-        reason: `The sim makes this press ${tol} s ${rest.shift < 0 ? 'earlier' : 'later'} (row ${now.row}: ${now.condition}).`,
+        verdict: SimVerdict.MATCH, row: now.row, withinTolerance: true, alsoUsed: names(now), ...held,
+        reason: `The sim makes this press ${tol} s ${rest.shift < 0 ? 'earlier' : 'later'} (row ${now.row}: ${now.condition}).${extra}`,
       };
   }
 
   if (now.kind === 'unknown') {
-    return { verdict: SimVerdict.CANT_JUDGE, row: now.row, reason: `Can't judge: the log doesn't tell ${now.reason}.`, alsoUsed: [] };
+    return { verdict: SimVerdict.CANT_JUDGE, row: now.row, reason: `Can't judge: the log doesn't tell ${now.reason}.${extra}`, alsoUsed: [], ...held };
   }
 
   const also = names(now);
   const before = also.length ? ` after ${also.join(', ')}` : '';
-  const extra = heldReason ? ` ${heldReason}` : '';
   if (now.kind === 'wait' && heldNow.length && !also.length && now.reason === 'no row of the rotation fires') {
     // The rotation leans on the held cooldown here (e.g. Hemorrhage waits for a Garrote from Vanish): with it set
     // aside nothing fires, so there's nothing to compare the press with.
     const heldNames = heldNow.map((fam) => spellName(wanted.find((w) => spellFamily(w) === fam)!));
     return {
-      verdict: SimVerdict.CANT_JUDGE, alsoUsed: [],
+      verdict: SimVerdict.CANT_JUDGE, alsoUsed: [], ...held,
       reason: `Can't judge: with ${heldNames.join(' and ')} set aside, no row of the rotation fires.${extra}`,
     };
   }
   if (now.kind === 'wait') {
     return {
-      verdict: SimVerdict.DIFFER, wantedName: 'Wait', alsoUsed: also,
+      verdict: SimVerdict.DIFFER, wantedName: 'Wait', alsoUsed: also, ...held,
       reason: `The sim would wait here${before}: ${now.reason}.${extra}`,
     };
   }
@@ -186,13 +181,7 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
   const wantedId = now.spellId!;
   return {
     verdict: SimVerdict.DIFFER, wantedId: Spell.get(wantedId)?.mainId ?? wantedId, wantedName: spellName(wantedId),
-    row: now.row, alsoUsed: also,
+    row: now.row, alsoUsed: also, ...held,
     reason: `The sim would press ${spellName(wantedId)}${before} (row ${now.row}: ${now.condition}).${extra}`,
   };
 }
-
-function wantedHeld(full: IAplDecision, names: string[]): number {
-  const ids = full.kind === 'cast' ? [...full.alsoUsed, full.spellId!] : full.alsoUsed;
-  return ids.find((id) => spellName(id) === names[0]) ?? ids[0];
-}
-

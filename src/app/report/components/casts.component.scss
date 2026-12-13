@@ -152,7 +152,6 @@
     // M5 sim comparison
     &.sim-match { border-color: var(--app-good); color: var(--app-good); }
     &.sim-differ { border-color: var(--app-poor); color: var(--app-poor); }
-    &.sim-held { border-color: var(--app-okay); color: var(--app-okay); }
     &.sim-cant-judge { border-color: var(--app-muted); color: var(--app-muted); }
   }
 
@@ -163,7 +162,6 @@
 
     .sim-match { color: var(--app-good); }
     .sim-differ { color: var(--app-poor); }
-    .sim-held { color: var(--app-okay); }
     .sim-cant-judge { color: var(--app-muted); }
   }
 

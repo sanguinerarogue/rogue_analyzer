@@ -58,7 +58,9 @@ export class PlayerAnalysis {
   /** M3 fight scorecard, built on first use from the unfiltered fight data */
   get scorecard(): IScorecard | undefined {
     if (!this._scorecard && this.fightData) {
-      this._scorecard = buildScorecard(this.fightData, this.bossIds);
+      const held = (this.report?.casts ?? []).flatMap((c) =>
+        (c.sim?.heldCooldowns ?? []).map((name) => ({ name, timestamp: c.castStart })));
+      this._scorecard = buildScorecard(this.fightData, this.bossIds, held);
     }
     return this._scorecard;
   }
