@@ -51,7 +51,7 @@ The build is read from the talents in the log. There is no manual override.
      evaluated is shown as "can't judge", never as a mistake.
    - Held cooldowns (the owner, 2026-12-13): Vanish (with its Garrote), Adrenaline Rush, Blade Flurry,
      Cold Blood, Preparation, racials and trinkets may be saved for another target or a later moment.
-     A held one is flagged once per ready window, and the other casts are judged with it set aside.
+     A held one is noted once per ready window (on that cast and in a "Held cooldowns" scorecard tile), and every cast is judged with it set aside.
 3. **Cast list**: every cast in order with energy, combo points and flags (carried over from the
    Shadow Priest analyzer).
 4. **Works well on a phone.**

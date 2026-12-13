@@ -88,7 +88,8 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
       comboPoints: [[1000, 0], [2010, 1], [3010, 0], [4010, 1], [5010, 0], [5500, 5], [6010, 5], [6900, 5], [15000, 1], [15510, 0]],
     },
   };
-  const casts = analyze(data).report.casts;
+  const analysis = analyze(data);
+  const casts = analysis.report.casts;
   const at = (ts: number) => casts.find((c) => c.castStart === ts)!;
 
   it('does not judge off-GCD casts', () => {
@@ -114,7 +115,8 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     expect(sim.wantedName).toBe('Eviscerate');
     expect(sim.alsoUsed).toEqual([]); // Cold Blood is set aside (deferrable)
     expect(sim.reason).toContain('Cold Blood ready');
-    expect(sim.reason).toContain('Flagged once');
+    expect(sim.reason).toContain('noted once on the scorecard');
+    expect(sim.heldCooldowns).toEqual(['Cold Blood']);
   });
 
   it('flags each held cooldown only once while it stays ready', () => {
@@ -124,11 +126,18 @@ describe('Sim comparison (M5) with the WoWSims Forever default rotation', () => 
     }
   });
 
-  it('says when a cast differs only because a long cooldown was held', () => {
+  it('judges a cast on the next row when the only difference is a held cooldown, and notes the cooldown', () => {
     const sim = at(7000).sim!;
-    expect(sim.verdict).toBe(SimVerdict.DIFFER);
-    expect(sim.wantedName).toBe('Adrenaline Rush');
+    expect(sim.verdict).toBe(SimVerdict.MATCH);
     expect(sim.heldCooldowns).toEqual(['Adrenaline Rush']);
+    expect(sim.reason).toContain('Adrenaline Rush ready');
+  });
+
+  it('lists each held cooldown once on the scorecard', () => {
+    const item = analysis.scorecard?.items.find((i) => i.key === 'held-cooldowns');
+    expect(item?.value).toContain('Adrenaline Rush');
+    expect(item?.value).toContain('Cold Blood');
+    expect(item?.value).not.toContain('×');
   });
 
   it('counts a Slice and Dice refresh half a second early as a match (1 s tolerance)', () => {

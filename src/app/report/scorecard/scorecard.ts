@@ -115,7 +115,7 @@ interface IContext {
  * @param data everything read for the fight (LogsService.getFightData)
  * @param bossIds enemy actors of type "Boss" in the fight; the one the player hit hardest is the primary target
  */
-export function buildScorecard(data: IFightData, bossIds: number[]): IScorecard {
+export function buildScorecard(data: IFightData, bossIds: number[], held: IHeldCooldown[] = []): IScorecard {
   const primaryTargetId = primaryTarget(data, bossIds);
   const start = data.start;
   const end = bossDeath(data, primaryTargetId) ?? data.end;
@@ -136,6 +136,7 @@ export function buildScorecard(data: IFightData, bossIds: number[]): IScorecard 
     comboPointsWasted(ctx),
     ...dots(ctx),
     ...poisons(ctx),
+    ...heldCooldowns(held, start),
   ];
 
   return {
@@ -522,3 +523,33 @@ function cooldowns(ctx: IContext): IScoreItem[] {
 
   return rows;
 }
+
+/** A deferrable cooldown that was ready and that the rotation would have used at this cast (sim comparison, M5). */
+export interface IHeldCooldown {
+  name: string;
+  timestamp: number;
+}
+
+/**
+ * Held cooldowns (the owner, 2026-12-13): a ready Vanish, Preparation, Adrenaline Rush… that the rotation would have
+ * used is reported here once per ready window, not on every cast. Shown, not graded: holding may be deliberate.
+ */
+export function heldCooldowns(held: IHeldCooldown[], start: number): IScoreItem[] {
+  if (!held.length) return [];
+  const byName = new Map<string, number[]>();
+  for (const h of held) byName.set(h.name, [...(byName.get(h.name) ?? []), h.timestamp]);
+  const clock = (ms: number) => {
+    const s = Math.max(0, Math.round((ms - start) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  return [{
+    key: 'held-cooldowns',
+    label: 'Held cooldowns',
+    value: [...byName.entries()].map(([name, ts]) => ts.length > 1 ? `${name} ×${ts.length}` : name).join(', '),
+    detail: 'ready where the sim would use them: ' +
+      [...byName.entries()].map(([name, ts]) => `${name} at ${ts.map(clock).join(', ')}`).join('; ') +
+      '. Not graded: holding for another target or a later moment can be right.',
+    grade: Grade.INFO,
+  }];
+}
+
