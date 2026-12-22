@@ -54,6 +54,14 @@ describe('Rupture length from combo points (M2 shortcut fixed in M4)', () => {
     expect(Spell.dotTicks(rupture, undefined)).toBe(8);
   });
 
+  it('adds the Blood Splatter ticks to Rupture (+6s) and Garrote (+9s)', () => {
+    const talents = new Map([[1329256, 1]]);
+    expect(Spell.dotTicks(Spell.get(SpellId.RUPTURE), 4, talents)).toBe(10); // 20s
+    expect(Spell.dotTicks(Spell.get(SpellId.RUPTURE), 5, talents)).toBe(11); // 22s
+    expect(Spell.dotTicks(Spell.get(SpellId.GARROTE), 0, talents)).toBe(9); // 27s
+    expect(Spell.dotTicks(Spell.get(SpellId.GARROTE), 0, new Map())).toBe(6); // 18s
+  });
+
   it('expects a 3-point Rupture to tick 6 times and does not flag it', () => {
     const analysis = analyze({
       casts: [cast(2000, 11275, 'Rupture', [60, 25], 3)],

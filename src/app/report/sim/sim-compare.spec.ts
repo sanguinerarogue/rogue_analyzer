@@ -215,3 +215,83 @@ describe('Held cooldowns and Eureka! (the owner, 2026-12-13)', () => {
     expect(withEa.find((c) => c.castStart === 4300)?.sim?.verdict).toBe(SimVerdict.MATCH);
   });
 });
+
+describe('Subtlety DoTs and waits (2026-12-22)', () => {
+  /** Subtlety Hemorrhage / Death Mark talents (Warcraft Logs talent entries), with Blood Splatter (130447) */
+  const SUB_TALENTS = [
+    [130437, 3], [130445, 1], [130447, 1], [130450, 3], [130451, 5], [130466, 3], [130468, 2], [130470, 2], [130472, 1],
+    [130474, 2], [130475, 1], [130477, 1], [130479, 5], [130481, 3], [130482, 2], [130483, 1], [130484, 3], [130485, 3],
+    [130489, 5], [130490, 3], [137864, 1],
+  ].map(([id, rank]) => ({ id, rank, nodeID: 0 }));
+  const debuff = (timestamp: number, type: string, guid: number, name: string) =>
+    ({ type, timestamp, sourceID: PLAYER, targetID: BOSS, targetInstance: 0, ability: ability(guid, name) } as any);
+  const shank = (t: number) => cast(t, 1329549, 'Shank', 60, 5);
+  const hemo = (t: number, energy: number) => cast(t, 16511, 'Hemorrhage', energy, 30);
+
+  /** Garrote at 2 s into the fight (3000 ms), Shank just before the judged cast, 1 combo point throughout. */
+  function judge(at: any, garroteOff: number, extra: Partial<IFightData> = {}, talents = SUB_TALENTS) {
+    return analyze({
+      casts: [cast(3000, 11290, 'Garrote', 100, 50), shank(at.timestamp - 1000), at],
+      enemyDebuffs: [
+        debuff(3000, 'applydebuff', 11290, 'Garrote'), debuff(garroteOff, 'removedebuff', 11290, 'Garrote'),
+        debuff(3100, 'applydebuff', 16511, 'Hemorrhage'),
+      ],
+      resourceSeries: { energy: [], comboPoints: [[1000, 1]] },
+      ...extra,
+    }, talents).report.casts.find((c) => c.castStart === at.timestamp)!;
+  }
+
+  it('sees Garrote as still up 20 s in with Blood Splatter (27 s)', () => {
+    const c = judge(hemo(23000, 60), 30000);
+    expect(c.sim?.verdict).toBe(SimVerdict.MATCH);
+    expect(c.name).toBe('Hemorrhage');
+  });
+
+  it('uses the talent length for a refreshed Garrote', () => {
+    const enemyDebuffs = [
+      debuff(3000, 'applydebuff', 11290, 'Garrote'), debuff(29000, 'refreshdebuff', 11290, 'Garrote'),
+    ];
+    expect(judge(hemo(23000, 60), 0, { enemyDebuffs }).sim?.verdict).toBe(SimVerdict.MATCH);
+    const without = SUB_TALENTS.filter((t) => t.id !== 130447);
+    expect(judge(hemo(23000, 60), 0, { enemyDebuffs }, without).sim?.verdict).toBe(SimVerdict.DIFFER);
+  });
+
+  it('says what a wait is for: energy for Ghostly Strike as Garrote runs out', () => {
+    const { sim } = judge(hemo(26000, 32), 30000); // 4 s left, not enough energy for Ghostly Strike (40)
+    expect(sim?.verdict).toBe(SimVerdict.DIFFER);
+    expect(sim?.wantedName).toBe('Wait');
+    expect(sim?.waitLabel).toBe('Pool for Ghostly Strike');
+    expect(sim?.reason).toContain('Its next press is Ghostly Strike');
+  });
+
+  it('keeps the Ghostly Strike buff for the Garrote that uses it up at the same millisecond', () => {
+    const c = judge(cast(40000, 11290, 'Garrote', 60, 50), 30000, {
+      buffs: [buff(39000, 'applybuff', 1329326, 'Ghostly Strike'), buff(40000, 'removebuff', 1329326, 'Ghostly Strike')],
+    });
+    expect(c.sim?.verdict).toBe(SimVerdict.MATCH);
+  });
+
+  it('does not count the new Garrote when the log puts it 1 ms before its own cast', () => {
+    const c = judge(cast(40000, 11290, 'Garrote', 60, 50), 30000, {
+      buffs: [buff(39000, 'applybuff', 1329326, 'Ghostly Strike'), buff(40000, 'removebuff', 1329326, 'Ghostly Strike')],
+      enemyDebuffs: [
+        debuff(3000, 'applydebuff', 11290, 'Garrote'), debuff(30000, 'removedebuff', 11290, 'Garrote'),
+        debuff(39999, 'applydebuff', 11290, 'Garrote'),
+      ],
+    });
+    expect(c.sim?.verdict).toBe(SimVerdict.MATCH);
+  });
+
+  it('does not treat a Garrote cut short by the end of the fight as about to run out', () => {
+    const at = END - 3000;
+    const c = analyze({
+      casts: [cast(END - 13000, 11290, 'Garrote', 100, 50), shank(at - 1000), hemo(at, 60)],
+      enemyDebuffs: [
+        debuff(END - 13000, 'applydebuff', 11290, 'Garrote'), debuff(END, 'removedebuff', 11290, 'Garrote'),
+        debuff(3100, 'applydebuff', 16511, 'Hemorrhage'),
+      ],
+      resourceSeries: { energy: [], comboPoints: [[1000, 1]] },
+    }, SUB_TALENTS).report.casts.find((x) => x.castStart === at)!;
+    expect(c.sim?.verdict).toBe(SimVerdict.MATCH);
+  });
+});

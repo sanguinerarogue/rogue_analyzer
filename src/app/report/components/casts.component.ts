@@ -180,7 +180,7 @@ export class CastsComponent implements OnInit, OnChanges {
     const held = sim.heldCooldowns ? `, ${sim.heldCooldowns.join(' + ')} held` : '';
     switch (sim.verdict) {
       case SimVerdict.MATCH: return `Sim ✓${held}`;
-      case SimVerdict.DIFFER: return `Sim: ${sim.wantedName}${held}`;
+      case SimVerdict.DIFFER: return `Sim: ${sim.waitLabel ?? sim.wantedName}${held}`;
       case SimVerdict.CANT_JUDGE: return `Sim ?${held}`;
       default: return '';
     }

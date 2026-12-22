@@ -90,7 +90,7 @@ export function flagCasts(casts: CastDetails[], ctx: IFlagContext) {
       flags.push({
         kind: FlagKind.LOW_COMBO_FINISHER, severity: FlagSeverity.NOTICE, label: `${cast.name} at ${cast.comboPoints} CP`,
         detail: `Finisher used at ${cast.comboPoints} combo point${cast.comboPoints === 1 ? '' : 's'}, where the sim ` +
-          `would press ${cast.sim.wantedName}.`,
+          `would ${cast.sim.wantedName === 'Wait' ? (cast.sim.waitLabel ?? 'Wait').replace(/^./, (c) => c.toLowerCase()) : `press ${cast.sim.wantedName}`}.`,
       });
     }
 
