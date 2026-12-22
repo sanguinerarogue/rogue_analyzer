@@ -10,6 +10,7 @@ import { matchTarget } from 'src/app/report/analysis/utils';
 import { PlayerAnalysis } from 'src/app/report/models/player-analysis';
 import { ResourceType } from 'src/app/logs/interfaces';
 import { levelBefore } from 'src/app/logs/models/fight-data';
+import { talentRanks } from 'src/app/logs/models/talent-ids';
 
 export class EventAnalyzer {
   public static EVENT_LEEWAY = 100; // in milliseconds. Allow damage to occur just slightly later than "should" be
@@ -30,6 +31,9 @@ export class EventAnalyzer {
   // combo point levels over the fight (resources table), sorted
   private comboSeries: [number, number][];
 
+  // talent spell id -> points
+  private talents?: Map<number, number>;
+
   constructor(analysis: PlayerAnalysis) {
     this.analysis = analysis;
 
@@ -46,6 +50,7 @@ export class EventAnalyzer {
     this.events = this.mergeEvents();
 
     this.comboSeries = [...(analysis.fightData?.resourceSeries?.comboPoints ?? [])].sort((a, b) => a[0] - b[0]);
+    this.talents = talentRanks(analysis.fightData?.combatant)?.ranks;
   }
 
   /**
@@ -158,7 +163,7 @@ export class EventAnalyzer {
     } else if (this.comboSeries.length > 0) {
       points = levelBefore(this.comboSeries, cast.timestamp) ?? 0;
     }
-    details.setComboPoints(points);
+    details.setComboPoints(points, this.talents);
   }
 
   // merge buff events into cast data in order, so we can just loop over the combined set to process

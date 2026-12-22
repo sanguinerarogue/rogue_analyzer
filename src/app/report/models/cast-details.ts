@@ -109,14 +109,15 @@ export class CastDetails {
   }
 
   /**
-   * Record combo points before the cast. For DoT finishers whose length scales with combo points (Rupture),
-   * this also sets the ticks and duration expected from this cast.
+   * Record combo points before the cast. For DoTs whose length depends on combo points (Rupture) or a talent (Blood
+   * Splatter: Rupture and Garrote), this also sets the ticks and duration expected from this cast.
+   * @param talents talent spell id -> points
    */
-  setComboPoints(points: number | undefined) {
+  setComboPoints(points: number | undefined, talents?: Map<number, number>) {
     this.comboPoints = points;
     const data = Spell.get(this.spellId);
-    if (data?.damageType === DamageType.DOT && data.ticksPerComboPoint) {
-      const ticks = Spell.dotTicks(data, points);
+    if (data?.damageType === DamageType.DOT && (data.ticksPerComboPoint || data.talentTicks)) {
+      const ticks = Spell.dotTicks(data, points, talents);
       this.maxInstances = ticks;
       this.maxDuration = ticks * data.baseTickTime;
     }

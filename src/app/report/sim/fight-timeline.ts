@@ -4,6 +4,7 @@ import { RogueSpellData } from 'src/app/logs/models/rogue-spell-data.generated';
 import { IGeneratedRank } from 'src/app/logs/models/rogue-spell-data.types';
 import { ITalentRanks, ROGUE_TALENT_SPELL_IDS, talentRanks } from 'src/app/logs/models/talent-ids';
 import { ComboPointRole, Spell } from 'src/app/logs/models/spell-data';
+import { SpellId } from 'src/app/logs/models/spell-id.enum';
 import { IAuraState, IRange, ISimState } from 'src/app/report/sim/apl-evaluator';
 
 /** Thistle Tea (item) casts Restore Energy */
@@ -12,6 +13,11 @@ const ITEM_SPELLS: { [itemId: number]: number } = { 7676: 9512 };
 const STEALTH_ONLY = ['Garrote', 'Ambush', 'CheapShot', 'Premeditation'];
 const STEALTH_AURAS = ['Stealth', 'VanishTriggered'];
 const FINISHERS = ['Eviscerate', 'Rupture', 'SliceAndDice', 'ExposeArmor', 'KidneyShot', 'DeathMark'];
+
+/** The log can put a debuff up to this many ms before the cast that applied it */
+const DEBUFF_SLACK_MS = 5;
+/** A debuff that falls off this close (ms) to the target's death or the fight's end was cut short by it */
+const CUT_SHORT_MS = 500;
 
 /** Ladder key of every Rogue spell id (any rank). Triggered/aura ladders only claim ids no cast ladder has. */
 const LADDER_OF: Map<number, string> = (() => {
@@ -232,12 +238,13 @@ export class FightTimeline {
 
   /**
    * Aura state at `t` from the log events before `cutoff` (the cast being judged and its effects are left out). The time
-   * left is exact when the next event is the aura's removal. When the aura was refreshed before it ran out, it is the
-   * application's own length when that can be worked out (Slice and Dice, Rupture, Garrote), else only a lower bound.
+   * left is exact when the next event is the aura's removal. When the aura was refreshed before it ran out, or the
+   * target's death or the fight's end cut it short, it is the application's own length when that can be worked out
+   * (Slice and Dice, Rupture, Garrote), else only a lower bound.
    */
   private auraState(fam: string, target: string, t: number, cutoff = t): IAuraState {
     const events = this.auras.get(`${fam}|${target}`) ?? [];
-    const before = Math.min(t, cutoff);
+    const before = Math.min(t, cutoff) - (target === 'self' ? 0 : DEBUFF_SLACK_MS);
     let i = -1;
     while (i + 1 < events.length && events[i + 1].t < before) i++;
 
@@ -249,31 +256,46 @@ export class FightTimeline {
 
     const next = events[i + 1];
     const known = last ? this.applicationLength(fam, last.t) : undefined;
-    if (known !== undefined && (!next || next.kind !== 'remove' || next.t > last!.t + known * 1000 + 500)) {
+    if (known !== undefined && (next?.kind !== 'remove' || this.cutShort(target, next.t))) {
       const left = (last!.t + known * 1000 - t) / 1000;
       return left > 0 ? { active: true, remaining: { lo: left, hi: left } } : off;
     }
     if (!next) return { active: true, remaining: { lo: Math.max(0, (this.data.end - t) / 1000), hi: Infinity } };
     const left = (next.t - t) / 1000;
-    if (left <= 0) return off;
+    // A buff the cast itself uses up (Ghostly Strike's, stealth) is removed at the cast's own timestamp: still up before it.
+    if (left < 0 || (left === 0 && !(target === 'self' && next.kind === 'remove'))) return off;
     return next.kind === 'remove' ? { active: true, remaining: { lo: left, hi: left } } :
       { active: true, remaining: { lo: left, hi: Infinity } };
   }
 
   /**
    * Seconds an application made at `at` lasts, from the player's own cast (combo points spent, talents), as the sim
-   * works it out: Slice and Dice (6 + 3 x points) x Improved Slice and Dice, Rupture (3 + points) ticks of 2 s,
-   * Garrote 18 s. Undefined for anything else.
+   * works it out: Slice and Dice (6 + 3 x points) x Improved Slice and Dice; Rupture (3 + points) ticks of 2 s and
+   * Garrote 18 s, both longer with Blood Splatter (`Spell.dotTicks`). Undefined for anything else, or when it takes
+   * talents the log doesn't have.
    */
   private applicationLength(fam: string, at: number): number | undefined {
-    if (fam === 'Garrote') return 18;
+    if (fam === 'Garrote') return this.dotLength(SpellId.GARROTE);
     if (fam !== 'SliceAndDice' && fam !== 'Rupture') return undefined;
     const cast = this.casts.find((c) => spellFamily(c.castId) === fam && c.timestamp <= at + 50 && c.timestamp >= at - 300);
     if (cast?.comboPoints === undefined) return undefined;
-    if (fam === 'Rupture') return (3 + cast.comboPoints) * 2;
+    if (fam === 'Rupture') return this.dotLength(SpellId.RUPTURE, cast.comboPoints);
     const imp = this.talents?.ranks.get(14165);
     if (imp === undefined) return undefined;
     return (6 + 3 * cast.comboPoints) * (1 + 0.15 * imp);
+  }
+
+  private dotLength(id: SpellId, comboPoints?: number): number | undefined {
+    if (!this.talents) return undefined;
+    const data = Spell.get(id);
+    return Spell.dotTicks(data, comboPoints, this.talents.ranks) * data.baseTickTime;
+  }
+
+  /** Did a debuff removed at `t` end because its target died or the fight was over? */
+  private cutShort(target: string, t: number): boolean {
+    if (target === 'self') return false;
+    const death = this.data.deaths[target];
+    return t >= this.data.end - CUT_SHORT_MS || (death !== undefined && Math.abs(t - death) <= CUT_SHORT_MS);
   }
 }
 

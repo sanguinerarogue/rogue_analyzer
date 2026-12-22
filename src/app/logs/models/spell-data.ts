@@ -78,6 +78,9 @@ function fromSim(key: RogueLadderKey, params: Partial<ISpellData> = {}): ISpellD
   }, params));
 }
 
+/** Talent: Garrote lasts 9s longer, Rupture 6s (WoWSims Forever spell data, 1329256; the same in real logs) */
+const BLOOD_SPLATTER = 1329256;
+
 export class Spell {
   public static baseData(id: number) {
     return Spell.dataBySpellId[id];
@@ -89,13 +92,15 @@ export class Spell {
 
   /**
    * Ticks a DoT cast should deal: from the combo points spent for finishers whose length scales with them
-   * (Rupture), else the spell's max. Unknown combo points fall back to the max.
+   * (Rupture), else the spell's max. Unknown combo points fall back to the max. A talent that lengthens the DoT
+   * (Blood Splatter) adds its ticks on top; without talents in the log, nothing is added.
    */
-  public static dotTicks(data: ISpellData, comboPoints?: number): number {
+  public static dotTicks(data: ISpellData, comboPoints?: number, talents?: Map<number, number>): number {
+    const extra = data.talentTicks && (talents?.get(data.talentTicks.talentId) ?? 0) > 0 ? data.talentTicks.ticks : 0;
     if (data.ticksPerComboPoint && comboPoints !== undefined && comboPoints > 0) {
-      return Math.min(data.maxTicks, data.ticksPerComboPoint.base + data.ticksPerComboPoint.perPoint * comboPoints);
+      return Math.min(data.maxTicks, data.ticksPerComboPoint.base + data.ticksPerComboPoint.perPoint * comboPoints) + extra;
     }
-    return data.maxTicks;
+    return data.maxTicks + extra;
   }
 
   public static rank(id: number, data: ISpellData) {
@@ -187,7 +192,8 @@ export class Spell {
       maxDamageInstances: 8,
       maxTicks: 8,
       baseTickTime: 2,
-      ticksPerComboPoint: { base: 3, perPoint: 1 }
+      ticksPerComboPoint: { base: 3, perPoint: 1 },
+      talentTicks: { talentId: BLOOD_SPLATTER, ticks: 3 } // +6s
     }),
     [SpellId.SLICE_AND_DICE]: fromSim('SliceAndDice', { damageType: DamageType.NONE, role: ComboPointRole.FINISHER }),
 
@@ -201,7 +207,8 @@ export class Spell {
       damageType: DamageType.DOT,
       maxDamageInstances: 6,
       maxTicks: 6,
-      baseTickTime: 3
+      baseTickTime: 3,
+      talentTicks: { talentId: BLOOD_SPLATTER, ticks: 3 } // +9s: 27s instead of 18s
     }),
     [SpellId.GOUGE]: fromSim('Gouge', { damageType: DamageType.DIRECT, maxDamageInstances: 1, maxDuration: 0 }),
     [SpellId.KICK]: fromSim('Kick', { damageType: DamageType.DIRECT, maxDamageInstances: 1, maxDuration: 0 }),
@@ -295,6 +302,8 @@ export interface ISpellData {
   multiTarget: boolean;
   /** DoT finishers whose tick count depends on combo points spent: ticks = base + perPoint x points. */
   ticksPerComboPoint?: { base: number; perPoint: number };
+  /** Ticks a talent adds to the DoT (by talent spell id). */
+  talentTicks?: { talentId: number; ticks: number };
   maxInstancesPerDamageId?: {[id: number]: number};
   /** Not in the Rogue table: shown in the cast list only (see Spell.registerUnresolved) */
   unresolved?: boolean;
