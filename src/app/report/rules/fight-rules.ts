@@ -96,6 +96,13 @@ export const RULE_LAYERS: IRuleLayer[] = [
     variables: { 'Use Expose Armor': true },
   },
   {
+    key: 'use-snd',
+    why: '3/3 Improved Slice and Dice, so the rotation\'s "Use Slice and Dice" is on.',
+    // The rotation file has it off; the sim's own page turns it on from the talent (WoWSims, 2026-12-15).
+    when: (f) => f.talents?.ranks.get(IMPROVED_SLICE_AND_DICE) === 3,
+    variables: { 'Use Slice and Dice': true },
+  },
+  {
     key: 'no-improved-snd',
     why: 'No Improved Slice and Dice talent, so Slice and Dice uptime isn\'t graded.',
     // The rotation only keeps Slice and Dice up with the talent (the owner, 2026-12-13).

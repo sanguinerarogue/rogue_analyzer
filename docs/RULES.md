@@ -19,6 +19,7 @@ are listed under the scorecard.
 |---|---|---|
 | Base | always | Held cooldowns: Vanish, Adrenaline Rush, Blade Flurry, Cold Blood, Preparation, racials. Utility casts not judged (Blind, Distract, Evasion, Feint, Gouge, Kick, Sap, Sprint, Stealth, Redirect, Kidney Shot, Cheap Shot). Slice and Dice ≥ 90% / 80%, Rupture ≥ 85% / 70%, Garrote shown, not graded |
 | Expose Armor duty | the player casts Expose Armor | Rotation's "Use Expose Armor" on (the owner, 2026-12-13) |
+| Slice and Dice in the rotation | 3/3 Improved Slice and Dice | Rotation's "Use Slice and Dice" on, as the sim sets it from the talent (WoWSims, 2026-12-15). With fewer points the rotation doesn't cast it |
 | No Improved Slice and Dice | talents in the log, without Improved Slice and Dice | Slice and Dice uptime not graded (the owner, 2026-12-13) |
 | Subtlety | most talent points in Subtlety | Slice and Dice optional: the rotation's Slice and Dice row is off ("At or Below SnD Clipping Threshold" forced false), Slice and Dice casts not judged, uptime not graded. Garrote uptime graded ≥ 85% / 70% and always shown (the owner, 2026-12-13; thresholds Claude's pick, same as Rupture) |
 | Boss | encounter id | None yet (boss-specific rules are in Later in `docs/SCOPE.md`) |
