@@ -54,7 +54,7 @@ WoWSims Forever spell data) and the priest-only code is gone.
   `tools/gen-on-use-trinkets.mjs` from the WoWSims Forever item database (never edit it by hand).
 - Cast list (M4): `EventAnalyzer.setResources` puts energy (cast event snapshot) and combo points (finisher snapshot,
   else the resources table) on each `CastDetails`; `CastDetails.setComboPoints` sets Rupture's ticks and length from
-  the points spent (`Spell.dotTicks`), so use `cast.maxInstances` / `cast.maxDuration`, not the spell's max, for DoTs.
+  the points spent, and Blood Splatter's extra Rupture and Garrote ticks (`Spell.dotTicks`), so use `cast.maxInstances` / `cast.maxDuration`, not the spell's max, for DoTs.
   Flags come from `src/app/report/analysis/cast-flags.ts` and must match `docs/RULES.md`.
 - Sim comparison (M5): `src/app/report/sim/` evaluates the rotation file at every GCD cast (`compareWithSim`, run from
   `CastsAnalyzer`, result on `CastDetails.sim`). Three-valued logic: anything the log can't tell is unknown, and an

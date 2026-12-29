@@ -29,6 +29,11 @@ export interface ISimComparison {
   reason: string;
   /** Off-GCD spells the sim would have used first */
   alsoUsed: string[];
+  /**
+   * What a "Wait" is for, when the sim's next press is another spell: "Pool for Ghostly Strike" when that spell is off
+   * cooldown (saving energy, or for the right moment), "Wait for Shank" when it isn't.
+   */
+  waitLabel?: string;
   /** Matched only with the 1 s tolerance */
   withinTolerance?: boolean;
   /**
@@ -41,6 +46,8 @@ export interface ISimComparison {
 export const SIM_RULES = {
   /** Same decision within this many seconds counts as a match (docs/SCOPE.md: energy ticks, reaction time) */
   toleranceSec: 1,
+  /** When the sim waits, look this many seconds ahead for what it is waiting for */
+  waitLookaheadSec: 5,
 };
 
 let evaluator: AplEvaluator | undefined;
@@ -157,9 +164,23 @@ function judge(cast: CastDetails, index: number, timeline: FightTimeline, rotati
     };
   }
   if (now.kind === 'wait') {
+    // What is it waiting for? Its first press as energy comes back and timers run, unless that's the pressed spell itself.
+    let waitLabel: string | undefined;
+    let next = '';
+    for (let s = tol; s <= SIM_RULES.waitLookaheadSec; s++) {
+      const later = rotation.decide(timeline.stateAt(index, s, cost, deferred));
+      if (later.kind === 'wait') continue;
+      if (later.kind === 'cast') {
+        const name = spellName(later.spellId!);
+        const ready = timeline.stateAt(index).timeToReady(later.spellId!) <= 0;
+        if (!isPressed(later)) waitLabel = `${ready ? 'Pool' : 'Wait'} for ${name}`;
+        next = ` Its next press is ${name}, about ${s} s later (row ${later.row}: ${later.condition}).`;
+      }
+      break;
+    }
     return {
-      verdict: SimVerdict.DIFFER, wantedName: 'Wait', alsoUsed: also, ...held,
-      reason: `The sim would wait here${before}: ${now.reason}.${extra}`,
+      verdict: SimVerdict.DIFFER, wantedName: 'Wait', ...(waitLabel ? { waitLabel } : {}), alsoUsed: also, ...held,
+      reason: `The sim would wait here${before}: ${now.reason}.${next}${extra}`,
     };
   }
 
