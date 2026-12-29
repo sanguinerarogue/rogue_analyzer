@@ -1,5 +1,6 @@
+import apl from '../../../../notes/wowsims/rogue-default.apl.json';
 import { SpellId } from 'src/app/logs/models/spell-id.enum';
-import { buildOf, defaultRules, fightRules, IFightFacts, IRuleLayer } from 'src/app/report/rules/fight-rules';
+import { buildOf, defaultRules, fightRules, IFightFacts, IRuleLayer, RULE_LAYERS } from 'src/app/report/rules/fight-rules';
 import { spellFamily } from 'src/app/report/sim/fight-timeline';
 
 const talents = (ranks: [number, number][]) => ({ ranks: new Map(ranks), unmappedTalentIds: [] });
@@ -23,6 +24,21 @@ describe('fight rules', () => {
   it('turns on Expose Armor duty when the player casts it', () => {
     const rules = fightRules(facts({ cast: new Set([spellFamily(SpellId.EXPOSE_ARMOR)]) }));
     expect(rules.variables.get('Use Expose Armor')).toBe(true);
+  });
+
+  it('turns on Slice and Dice in the rotation only with 3/3 Improved Slice and Dice, as the sim does', () => {
+    const use = (t?: IFightFacts['talents']) => fightRules(facts({ talents: t })).variables.get('Use Slice and Dice');
+    expect(use(talents([[14165, 3]]))).toBe(true);
+    expect(use(talents([[14165, 2]]))).toBeUndefined(); // the file's value: off
+    expect(use(talents([]))).toBeUndefined();
+    expect(use(undefined)).toBeUndefined();
+  });
+
+  it('only forces variables the rotation file has', () => {
+    const names = apl.valueVariables.map((v) => v.name);
+    for (const layer of RULE_LAYERS) {
+      for (const name of Object.keys(layer.variables ?? {})) expect(names).toContain(name);
+    }
   });
 
   it('applies Subtlety: Slice and Dice optional, Garrote graded', () => {
